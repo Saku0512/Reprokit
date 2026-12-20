@@ -1,12 +1,13 @@
 import type { Dispatch, MouseEvent, MutableRefObject, SetStateAction } from "react";
 import type { LabRef } from "../shared/types.ts";
 import type { LearnerState } from "./lesson-data.ts";
-import { PH } from "./lesson-data.ts";
+import { phasesFor, progressFor } from "./lesson-data.ts";
+import { webLessons } from "./web-lessons.ts";
+import { saveLocal } from "../shared/storage.ts";
 
 interface UseLearnerActionsOptions {
   state: LearnerState;
   update: (patch: Partial<LearnerState>) => void;
-  setState: Dispatch<SetStateAction<LearnerState>>;
   setMessage: Dispatch<SetStateAction<string>>;
   setMenuOpen: Dispatch<SetStateAction<boolean>>;
   menuRef: MutableRefObject<HTMLDialogElement | null>;
@@ -24,7 +25,6 @@ interface UseLearnerActionsOptions {
 export function createLearnerActionHandler({
   state,
   update,
-  setState,
   setMessage,
   setMenuOpen,
   menuRef,
@@ -38,6 +38,18 @@ export function createLearnerActionHandler({
   compareMarker,
   setConsoleOpen,
 }: UseLearnerActionsOptions) {
+  const phases = phasesFor(state);
+  const progress = progressFor(state);
+  const webLesson = webLessons.find(({ metadata }) => metadata.id === state.webLessonId);
+
+  function advance(phase: number, count: number) {
+    const id = state.webLessonId ?? "fb";
+    const completed = Math.max(progress, count);
+    update({ p: phase, progress: { ...state.progress, [id]: completed } });
+    if (webLesson && !saveLocal(webLesson.storageKey + ":steps", completed)) {
+      setMessage("進捗を保存できません。この画面で学習を続けられます。");
+    }
+  }
   return async function action(event: MouseEvent<HTMLDivElement>) {
     const target =
       event.target instanceof Element ? event.target.closest<HTMLElement>("[data-a]") : null;
@@ -45,10 +57,11 @@ export function createLearnerActionHandler({
     const { a, v, i } = target.dataset;
     switch (a) {
       case "home":
-        update({ view: "list" });
+        update({ view: "list", webLessonId: undefined, p: -1 });
         break;
       case "web-lesson":
-        update({ view: "web-lesson", webLessonId: v });
+        if (webLessons.some(({ metadata }) => metadata.id === v))
+          update({ view: "detail", webLessonId: v, p: -1 });
         break;
       case "notes":
         menuRef.current?.close();
@@ -59,17 +72,17 @@ export function createLearnerActionHandler({
         update({ view: "note" });
         break;
       case "open":
-        update({ view: "detail", p: -1 });
+        update({ view: "detail", webLessonId: undefined, p: -1 });
         break;
       case "begin":
         pendingPhaseRef.current = { phase: 0 };
-        setState((previous) => ({ ...previous, p: 0, revealed: Math.max(0, previous.revealed) }));
+        advance(0, 0);
         break;
       case "cat":
         update({ cat: v ?? "all" });
         break;
       case "go":
-        if (Number(i) > state.revealed) break;
+        if (Number(i) > progress) break;
         menuRef.current?.close();
         setMenuOpen(false);
         pendingPhaseRef.current = { phase: Number(i) };
@@ -77,15 +90,17 @@ export function createLearnerActionHandler({
         break;
       case "next": {
         const phase = Number(i);
-        const next = Math.min(PH.length - 1, phase + 1);
-        if (phase < PH.length - 1) pendingPhaseRef.current = { phase: next, previous: phase };
-        setState((previous) => ({
-          ...previous,
-          done: { ...previous.done, [phase]: true },
-          revealed: Math.max(previous.revealed, next),
-          p: next,
-        }));
-        if (phase === PH.length - 1) setMessage("お疲れさまでした。DESTROYでLabを片付けましょう");
+        if (!Number.isInteger(phase) || phase < 0 || phase > progress || phase >= phases.length)
+          break;
+        const next = Math.min(phases.length - 1, phase + 1);
+        if (phase < phases.length - 1) pendingPhaseRef.current = { phase: next, previous: phase };
+        else
+          setMessage(
+            webLesson
+              ? "お疲れさまでした。学んだことをまとめましょう"
+              : "お疲れさまでした。DESTROYでLabを片付けましょう",
+          );
+        advance(next, phase + 1);
         break;
       }
       case "prev":

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import type { StateProps } from "../../learner/lesson-data.ts";
-import { L, PH } from "../../learner/lesson-data.ts";
+import { L, PH, webPhases, progressFor } from "../../learner/lesson-data.ts";
 import { readDraft, webLessons } from "../../learner/web-lessons.ts";
 
 export function LessonList({ state: S }: StateProps) {
@@ -43,8 +43,7 @@ export function LessonList({ state: S }: StateProps) {
           {"\n             "}
           <div className="grid">
             {items.map((l) => {
-              const n = l.ready ? Object.keys(S.done).length : 0,
-                deg = (n / PH.length) * 360;
+              const n = l.ready ? Math.max(0, progressFor(S, l.id)) : 0;
               return (
                 <Fragment key={l.id}>
                   <button className="lcard" data-a="open" data-v={l.id} disabled={!l.ready}>
@@ -74,19 +73,7 @@ export function LessonList({ state: S }: StateProps) {
                       </div>
                     </div>
                     {"\n             "}
-                    <div
-                      className="ring"
-                      style={{
-                        background: "conic-gradient(var(--teal) " + deg + "deg,var(--line) 0)",
-                      }}
-                    >
-                      <div>
-                        <span>
-                          {n}
-                          <em>{`/ ${PH.length}`}</em>
-                        </span>
-                      </div>
-                    </div>
+                    <ProgressRing count={n} total={PH.length} />
                   </button>
                 </Fragment>
               );
@@ -94,6 +81,7 @@ export function LessonList({ state: S }: StateProps) {
             {(S.cat === "all" || S.cat === "web") &&
               webLessons.map((lesson) => {
                 const { metadata, spec } = lesson;
+                const n = Math.max(0, progressFor(S, metadata.id));
                 const answers = Object.values(readDraft(lesson).answers).filter((a) =>
                   a.trim(),
                 ).length;
@@ -109,13 +97,14 @@ export function LessonList({ state: S }: StateProps) {
                       <b>{metadata.title}</b>
                       <span className="pill">ブラウザ演習</span>
                       <small>　{spec.durationMinutes}分</small>
+                      {n === webPhases.length && <span className="pill green">Completed</span>}
                       {answers > 0 && (
                         <small>
                           　回答 {answers}/{spec.assessment.length}
                         </small>
                       )}
                     </span>
-                    <span aria-hidden="true">→</span>
+                    <ProgressRing count={n} total={webPhases.length} />
                   </button>
                 );
               })}
@@ -123,5 +112,22 @@ export function LessonList({ state: S }: StateProps) {
         </section>
       </div>
     </>
+  );
+}
+
+function ProgressRing({ count, total }: { count: number; total: number }) {
+  const deg = (count / total) * 360;
+  return (
+    <div
+      className="ring"
+      style={{ background: "conic-gradient(var(--teal) " + deg + "deg,var(--line) 0)" }}
+    >
+      <div>
+        <span>
+          {count}
+          <em>{`/ ${total}`}</em>
+        </span>
+      </div>
+    </div>
   );
 }

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createRoot } from "react-dom/client";
 import { initialState, L } from "./lesson-data.ts";
 import { LearnerShell } from "../components/learner/learner-shell.tsx";
-import { NoteEditor, NoteLibrary } from "./learning-notes.tsx";
+import type { NotebookEntry } from "./learning-notes.tsx";
+import { readWebProgress, webLessons } from "./web-lessons.ts";
 import { finishNote, readNote, writeNote } from "./learning-note.ts";
 import type { LearningNote, NoteAnswerID } from "./learning-note.ts";
 import { StudyApi } from "../shared/study-api.ts";
@@ -27,9 +28,32 @@ const noteLesson = {
 const sampleLesson = L.find((lesson) => lesson.id === "fb")!;
 
 function App() {
-  const [state, setState] = useState(initialState);
-  const [noteState, setNoteState] = useState(() => readNote(noteLesson));
-  const [noteStatus, setNoteStatus] = useState("");
+  const [state, setState] = useState<LearnerState>(() => ({
+    ...initialState,
+    progress: readWebProgress(),
+  }));
+  const [entries, setEntries] = useState<NotebookEntry[]>(() => [
+    { lesson: sampleLesson, ...readNote(noteLesson), status: "" },
+    ...webLessons.map(({ metadata, spec }) => ({
+      lesson: {
+        webLessonId: metadata.id,
+        sub: metadata.title,
+        cat: "Web事例",
+        product: spec.case.product,
+        cve: spec.evidence.cves[0],
+      },
+      ...readNote({ lessonId: metadata.id, lessonVersion: metadata.version }),
+      status: "",
+    })),
+  ]);
+  const noteState = entries.find((entry) => entry.lesson.webLessonId === state.webLessonId)!;
+  function setNoteState(patch: Partial<NotebookEntry>) {
+    setEntries((previous) =>
+      previous.map((entry) =>
+        entry.note.lessonId === noteState.note.lessonId ? { ...entry, ...patch } : entry,
+      ),
+    );
+  }
   const [dark, setDark] = useState(false);
   const [message, setMessage] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -48,11 +72,11 @@ function App() {
     const saved = writeNote(note);
     setNoteState({
       note,
+      status: saved ? status : "変更はこの画面内にのみ保持されています。",
       failure: saved
         ? ""
         : "ブラウザに保存できませんでした。画面を閉じずに、保存設定や空き容量を確認して再試行してください。",
     });
-    setNoteStatus(saved ? status : "変更はこの画面内にのみ保持されています。");
     return saved;
   }
 
@@ -65,16 +89,14 @@ function App() {
     if (!next) return;
     // 永続化できた場合だけカードを更新し、失敗時は編集中の回答を残す。
     if (!writeNote(next)) {
-      setNoteState((previous) => ({
-        ...previous,
+      setNoteState({
+        status: "変更はこの画面内にのみ保持されています。",
         failure:
           "カードを保存できませんでした。画面を閉じずに、ブラウザの保存設定や空き容量を確認して再試行してください。",
-      }));
-      setNoteStatus("変更はこの画面内にのみ保持されています。");
+      });
       return;
     }
-    setNoteState({ note: next, failure: "" });
-    setNoteStatus("");
+    setNoteState({ note: next, failure: "", status: "" });
     update({ view: "notes" });
     setMessage("まとめをカードに保存しました");
   }
@@ -84,7 +106,6 @@ function App() {
   const action = createLearnerActionHandler({
     state,
     update,
-    setState,
     setMessage,
     setMenuOpen,
     menuRef: menu,
@@ -184,15 +205,14 @@ function App() {
       onDarkToggle={() => setDark((previous) => !previous)}
       onPhaseChange={trackPhase}
       onStateChange={update}
-      note={noteState.note}
-      noteStatus={noteStatus}
-      noteFailure={noteState.failure}
+      activeNote={noteState}
+      entries={entries}
       onNoteAnswer={answerNote}
       onNoteStep={(step) => persistNote({ ...noteState.note, step })}
       onNoteSave={saveNote}
       onNoteRetry={() => persistNote(noteState.note)}
-      onNoteEdit={() => update({ view: "note" })}
-      onNoteRead={() => update({ view: "detail", p: -1 })}
+      onNoteEdit={(webLessonId) => update({ view: "note", webLessonId })}
+      onNoteRead={(webLessonId) => update({ view: "detail", webLessonId, p: -1 })}
       onNoteBack={() => update({ view: "notes" })}
     />
   );

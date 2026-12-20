@@ -1,28 +1,30 @@
 import type { StateProps } from "../../learner/lesson-data.ts";
-import { PH } from "../../learner/lesson-data.ts";
+import { phasesFor, progressFor } from "../../learner/lesson-data.ts";
 
 type LessonOutlineProps = StateProps & { id?: string };
 
 export function LessonOutline({ state: S, id = "lesson-outline" }: LessonOutlineProps) {
+  const phases = phasesFor(S);
+  const progress = progressFor(S);
   return (
     <nav id={id} className="lesson-outline" aria-label="学習の流れ">
       <p className="outline-title">学習の流れ</p>
       <p className="outline-progress">
-        {Object.keys(S.done).length} / {PH.length} ステップ完了
+        {Math.max(0, progress)} / {phases.length} ステップ完了
       </p>
       <ol>
-        {PH.map((phase, i) => (
+        {phases.map((phase, i) => (
           <li key={phase[0]}>
             <button
-              className={`outline-step ${S.done[i] ? "done" : ""}`}
+              className={`outline-step ${i < progress ? "done" : ""}`}
               data-a="go"
               data-i={i}
-              disabled={i > S.revealed}
+              disabled={i > progress}
               aria-current={i === S.p ? "step" : undefined}
-              aria-controls={i <= S.revealed ? `phase-${i}` : undefined}
+              aria-controls={i <= progress ? `phase-${i}` : undefined}
             >
               <span className="step-number" aria-hidden="true">
-                {S.done[i] ? "✓" : i + 1}
+                {i < progress ? "✓" : i + 1}
               </span>
               <span>
                 <b>{phase[0]}</b>

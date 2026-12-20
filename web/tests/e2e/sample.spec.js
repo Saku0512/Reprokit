@@ -9,7 +9,7 @@ const sample = await readFile(new URL("../../../docs/ui/ui_sample.html", import.
 const webCards = (await learnerLessons())
   .map(
     ({ metadata, spec }) =>
-      `<button class="lcard web-lesson-card"><span><small>${spec.case.product}</small><b>${metadata.title}</b><span class="pill">ブラウザ演習</span><small>　${spec.durationMinutes}分</small></span><span aria-hidden="true">→</span></button>`,
+      `<button class="lcard web-lesson-card"><span><small>${spec.case.product}</small><b>${metadata.title}</b><span class="pill">ブラウザ演習</span><small>　${spec.durationMinutes}分</small></span><div class="ring" style="background:conic-gradient(var(--teal) 0deg,var(--line) 0)"><div><span>0<em>/ 6</em></span></div></div></button>`,
   )
   .join("");
 

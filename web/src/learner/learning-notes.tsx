@@ -3,6 +3,13 @@ import type { LearningNote, NoteAnswerID } from "./learning-note.ts";
 import type { SampleLesson } from "./lesson-data.ts";
 import { NOTE_QUESTIONS, NOTE_ANSWER_LIMIT, answeredCount } from "./learning-note.ts";
 
+type NoteTopic = Pick<SampleLesson, "cat" | "sub" | "product" | "cve"> & { webLessonId?: string };
+export interface NotebookEntry {
+  lesson: NoteTopic;
+  note: LearningNote;
+  status: string;
+  failure: string;
+}
 export function NoteEditor({
   lesson,
   note,
@@ -14,7 +21,7 @@ export function NoteEditor({
   onRetry,
   onBack,
 }: {
-  lesson: SampleLesson;
+  lesson: NoteTopic;
   note: LearningNote;
   status: string;
   failure: string;
@@ -98,7 +105,11 @@ export function NoteEditor({
                 {question.label}についてのまとめ
               </label>
               <p id={`note-hint-${question.id}`} className="notes-lead">
-                {question.hint}
+                {lesson.webLessonId && question.id === "cause"
+                  ? "どの処理に問題があり、どの条件で影響が出るかを整理しましょう。"
+                  : lesson.webLessonId && question.id === "remediation"
+                    ? "製品の修正と、演習で確認した判断条件を分けて説明しましょう。"
+                    : question.hint}
               </p>
               <textarea
                 id={`note-${question.id}`}
@@ -173,19 +184,20 @@ export function NoteEditor({
 }
 
 export function NoteLibrary({
-  lesson,
-  note,
-  failure,
+  entries,
+  active,
   onEdit,
   onRead,
 }: {
-  lesson: SampleLesson;
-  note: LearningNote;
-  failure: string;
-  onEdit: () => void;
-  onRead: () => void;
+  entries: NotebookEntry[];
+  active: NotebookEntry;
+  onEdit: (webLessonId?: string) => void;
+  onRead: (webLessonId?: string) => void;
 }) {
-  const count = answeredCount(note.draft);
+  const visible = entries.filter(
+    ({ note, failure }) => note.saved || answeredCount(note.draft) || failure,
+  );
+  if (!visible.length) visible.push(active);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -204,64 +216,72 @@ export function NoteLibrary({
           <p className="notes-storage">
             このブラウザに保存したノートです。ブラウザのデータを消すとノートも消えます。
           </p>
-          {failure && (
-            <p className="note-failure" role="alert">
-              {failure}
-            </p>
-          )}
-          {note.saved ? (
-            <article className="note-card card" aria-labelledby="note-card-title">
-              <div className="note-card-meta">
-                <span className="pill">{lesson.cat}</span>
-                <time dateTime={note.saved.updatedAt}>
-                  {new Date(note.saved.updatedAt).toLocaleDateString("ja-JP")} 更新
-                </time>
-              </div>
-              <h2 id="note-card-title">{lesson.sub}</h2>
-              <p className="notes-storage">
-                {lesson.product} · {lesson.cve} · 教材 v{note.lessonVersion}
-              </p>
-              <p className="note-card-preview">{note.saved.answers.impact}</p>
-              <details className="note-details">
-                <summary>4つの回答を読む</summary>
-                <dl className="note-summary">
-                  {NOTE_QUESTIONS.map(({ id, label }) => (
-                    <div key={id}>
-                      <dt>{label}</dt>
-                      <dd>{note.saved!.answers[id]}</dd>
+          {visible.map(({ lesson, note, failure }) => {
+            const count = answeredCount(note.draft);
+            const titleId = "note-card-title-" + note.lessonId;
+            return (
+              <div key={note.lessonId}>
+                {failure && (
+                  <p className="note-failure" role="alert">
+                    {failure}
+                  </p>
+                )}
+                {note.saved ? (
+                  <article className="note-card card" aria-labelledby={titleId}>
+                    <div className="note-card-meta">
+                      <span className="pill">{lesson.cat}</span>
+                      <time dateTime={note.saved.updatedAt}>
+                        {new Date(note.saved.updatedAt).toLocaleDateString("ja-JP")} 更新
+                      </time>
                     </div>
-                  ))}
-                </dl>
-              </details>
-              <div className="note-actions">
-                <button className="btn" onClick={onRead}>
-                  教材を読み返す
-                </button>
-                <button className="btn primary" onClick={onEdit}>
-                  まとめを編集する
-                </button>
-              </div>
-            </article>
-          ) : (
-            <section className="note-card card">
-              <h2>{count ? "書きかけのまとめがあります" : "まだまとめノートがありません"}</h2>
-              <p>
-                {count
-                  ? `${lesson.sub} · ${count} / ${NOTE_QUESTIONS.length}問回答済み`
-                  : "教材を学んだら、4つの質問に答えてカードを作りましょう。"}
-              </p>
-              <div className="note-actions">
-                <button className="btn" onClick={onRead}>
-                  教材を読む
-                </button>
-                {count > 0 && (
-                  <button className="btn primary" onClick={onEdit}>
-                    下書きを再開する
-                  </button>
+                    <h2 id={titleId}>{lesson.sub}</h2>
+                    <p className="notes-storage">
+                      {lesson.product} · {lesson.cve} · 教材 v{note.lessonVersion}
+                    </p>
+                    <p className="note-card-preview">{note.saved.answers.impact}</p>
+                    <details className="note-details">
+                      <summary>4つの回答を読む</summary>
+                      <dl className="note-summary">
+                        {NOTE_QUESTIONS.map(({ id, label }) => (
+                          <div key={id}>
+                            <dt>{label}</dt>
+                            <dd>{note.saved!.answers[id]}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </details>
+                    <div className="note-actions">
+                      <button className="btn" onClick={() => onRead(lesson.webLessonId)}>
+                        教材を読み返す
+                      </button>
+                      <button className="btn primary" onClick={() => onEdit(lesson.webLessonId)}>
+                        まとめを編集する
+                      </button>
+                    </div>
+                  </article>
+                ) : (
+                  <section className="note-card card">
+                    <h2>{count ? "書きかけのまとめがあります" : "まだまとめノートがありません"}</h2>
+                    <p>
+                      {count
+                        ? `${lesson.sub} · ${count} / ${NOTE_QUESTIONS.length}問回答済み`
+                        : "教材を学んだら、4つの質問に答えてカードを作りましょう。"}
+                    </p>
+                    <div className="note-actions">
+                      <button className="btn" onClick={() => onRead(lesson.webLessonId)}>
+                        教材を読む
+                      </button>
+                      {count > 0 && (
+                        <button className="btn primary" onClick={() => onEdit(lesson.webLessonId)}>
+                          下書きを再開する
+                        </button>
+                      )}
+                    </div>
+                  </section>
                 )}
               </div>
-            </section>
-          )}
+            );
+          })}
         </div>
       </div>
     </main>

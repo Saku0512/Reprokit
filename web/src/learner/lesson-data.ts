@@ -26,12 +26,11 @@ export interface SampleLesson {
 }
 
 export interface LearnerState {
-  view: "list" | "detail" | "notes" | "note" | "web-lesson";
+  view: "list" | "detail" | "notes" | "note";
   webLessonId?: string;
   cat: string;
   p: number;
-  revealed: number;
-  done: Record<number, boolean>;
+  progress: Record<string, number>;
   lab: "ready" | "deploying" | "running" | "stopped" | "failed";
   seg: number;
   runtime: LabSession | null;
@@ -96,6 +95,24 @@ export const PH = [
   ["公式パッチと照らす", "修正差分と見比べる"],
   ["修正版の挙動を比較する", "同じ操作で防がれる"],
 ];
+export const webPhases = [
+  ["修正前の状態を確認する", "判断の根拠を予想する"],
+  ["問題を再現する", "架空の記録を使って検証"],
+  ["処理を見直す", "原因と影響をたどる"],
+  ["自分でコードを修正する", "判定に必要な条件を補う"],
+  ["公式の修正と照らす", "製品の修正と対策を確認"],
+  ["修正版の挙動を比較する", "変更の効果を確かめる"],
+];
+
+export function phasesFor(state: LearnerState) {
+  return state.webLessonId ? webPhases : PH;
+}
+
+// 未開始は -1、開始後は完了した章数。次の1章までを表示する。
+export function progressFor(state: LearnerState, id = state.webLessonId ?? "fb") {
+  return state.progress[id] ?? -1;
+}
+
 export const NODES = [
   ["ログイン要求を受け取る", "POST /api/login", "ユーザー名・パスワードが届く", "u", "外部入力"],
   ["Hook Authenticationが呼ばれる", "認証方式の分岐", "管理者設定のフック認証へ", "", "内部"],
@@ -176,8 +193,7 @@ export const initialState: LearnerState = {
   view: "list",
   cat: "all",
   p: -1,
-  revealed: -1,
-  done: {},
+  progress: {},
   lab: "ready",
   seg: 0,
   runtime: null,

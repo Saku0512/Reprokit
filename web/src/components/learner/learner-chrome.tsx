@@ -39,7 +39,7 @@ export function LearnerHeader({
         <img src="/assets/reprokit-logo.png" alt="Reprokit" />
       </button>
       <div className="hd">
-        {state.lab === "running" && (
+        {state.lab === "running" && !state.webLessonId && (
           <button
             className="btn sm"
             data-a="console"
