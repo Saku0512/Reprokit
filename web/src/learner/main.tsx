@@ -3,6 +3,7 @@ import { requiredElement } from "../shared/dom.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { initialState, L } from "./lesson-data.ts";
+import { PracticePage } from "../components/learner/practice-environment.tsx";
 import { LearnerShell } from "../components/learner/learner-shell.tsx";
 import type { NotebookEntry } from "./learning-notes.tsx";
 import { readWebProgress, webLessons } from "./web-lessons.ts";
@@ -218,4 +219,6 @@ function App() {
   );
 }
 
-createRoot(requiredElement("#root")).render(<App />);
+createRoot(requiredElement("#root")).render(
+  window.location.pathname === "/practice-view" ? <PracticePage /> : <App />,
+);

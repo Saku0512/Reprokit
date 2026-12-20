@@ -4,6 +4,8 @@ import { readDraft, webLessons } from "../../learner/web-lessons.ts";
 import { baseline, ruleExample, checkRule } from "../../learner/web-cve-labs.ts";
 import type { LearnerState } from "../../learner/lesson-data.ts";
 import type { WebLesson, LessonDraft } from "../../learner/web-lessons.ts";
+import { PracticeEnvironment } from "./practice-environment.tsx";
+import { usePractice } from "../../learner/use-practice.ts";
 import { WebCasePractice } from "./web-cve-labs.tsx";
 import { LessonPhaseList } from "./lesson-phase-list.tsx";
 
@@ -196,16 +198,20 @@ function RuleWorkshop({
 
 export function WebLessonView({ lesson, state }: { lesson: WebLesson; state: LearnerState }) {
   const { metadata, spec, lab } = lesson;
+  const connection = usePractice(lesson);
   const { analysis, comparison } = spec;
   const next = webLessons[webLessons.indexOf(lesson) + 1];
   const [draft, setDraft] = useState(() => readDraft(lesson));
+  const latestDraft = useRef(draft);
   const [saveFailed, setSaveFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const answered = Object.values(draft.answers).filter((a) => a.trim()).length;
   const advisory = spec.evidence.references.find((ref) => ref.type === "vendor-advisory");
 
   function change(patch: Partial<LessonDraft>) {
-    const updated = { ...draft, ...patch };
+    // 検証の通信中に編集されたメモも残す。
+    const updated = { ...latestDraft.current, ...patch };
+    latestDraft.current = updated;
     setDraft(updated);
     setSaveFailed(!saveLocal(lesson.storageKey, updated));
   }
@@ -260,6 +266,7 @@ export function WebLessonView({ lesson, state }: { lesson: WebLesson; state: Lea
               <h3>観察結果を確認する</h3>
               <WebCasePractice
                 lab={lab}
+                connection={connection}
                 observe
                 draft={draft.observation}
                 onChange={(observation) => change({ observation })}
@@ -323,7 +330,7 @@ export function WebLessonView({ lesson, state }: { lesson: WebLesson; state: Lea
                   Step 2の設定を引き継ぐ
                 </button>
               )}
-              <WebCasePractice lab={lab} draft={draft} onChange={change} />
+              <WebCasePractice lab={lab} connection={connection} draft={draft} onChange={change} />
             </div>
             <div className="card case-block">
               <h3>修正前後の違い</h3>
@@ -392,15 +399,7 @@ export function WebLessonView({ lesson, state }: { lesson: WebLesson; state: Lea
           {spec.durationMinutes}分
         </div>
       </div>
-      <div className="tm">
-        <div className="r1">
-          <b>演習環境</b>
-          <span className="st">ブラウザ演習</span>
-        </div>
-        <div className="r2">
-          公表当時の版と架空の記録を使います。実サービスには接続しません。入力はこのブラウザにのみ保存します。機密情報は入力しないでください。
-        </div>
-      </div>
+      <PracticeEnvironment connection={connection} />
       <div className="pro">
         <h2>概要</h2>
       </div>
@@ -450,6 +449,18 @@ export function WebLessonView({ lesson, state }: { lesson: WebLesson; state: Lea
         renderPhase={renderPhase}
         afterComplete={
           <div className="case-next">
+            {connection.session?.state === "running" && (
+              <button
+                className="btn"
+                onClick={() =>
+                  document
+                    .querySelector(".practice-environment")
+                    ?.scrollIntoView({ block: "start" })
+                }
+              >
+                演習環境の停止・削除へ ↑
+              </button>
+            )}
             {next ? (
               <button className="btn" data-a="web-lesson" data-v={next.metadata.id}>
                 次の教材へ →
