@@ -59,6 +59,53 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  govulncheck:
+    name: govulncheck
+    needs: security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+
+      - name: Check Go package versions against published advisories
+        working-directory: backend
+        run: |
+          go mod download
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -show=version -scan=package -test ./...
+
+  npm-audit:
+    name: npm audit
+    needs: security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Audit all npm lockfiles including development dependencies
+        run: |
+          # 途中で失敗しても残りのロックファイルを確認する。
+          status=0
+          for dir in . web lessons; do
+            echo "::group::npm audit ($dir)"
+            npm --prefix "$dir" audit --package-lock-only --include=dev --ignore-scripts --audit-level=high || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+
   verify:
     name: Go, Web and Lessons
     needs: security

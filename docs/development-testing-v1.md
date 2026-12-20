@@ -25,13 +25,21 @@ PR、`main` へのpush、Actions画面からの手動実行に対応する。同
 | ジョブ | 検査内容 |
 | --- | --- |
 | Dependency review（PRのみ） | GitHubの[依存関係レビュー](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configure-dependency-review-action)を使い、開発用を含め、PRで新たに取り込む依存関係に既知のHigh・Criticalの問題がある場合は失敗とする。 |
-| Supply chain and SBOM | 既存分を含む依存関係の取得元と固定方法を検査し、2形式のSBOMを生成・照合する。成功後に下の2ジョブを開始する。 |
+| Supply chain and SBOM | 既存分を含む依存関係の取得元と固定方法を検査し、2形式のSBOMを生成・照合する。成功後に下の4ジョブを並列実行する。 |
+| govulncheck | `backend/` 全体とテストが使うパッケージを[Goの公開アドバイザリ](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck)と照合する。標準ライブラリを含め、該当するパッケージがある場合は失敗とする。 |
+| npm audit | ルート、`web/`、`lessons/` のロックファイルを開発用依存も含めて検査する。[High以上で失敗](https://docs.npmjs.com/cli/v11/commands/npm-audit/#audit-level)とし、Moderate以下もログに残す。 |
 | Go, Web and Lessons | Goモジュールの整合性、`go.mod`・`go.sum` の過不足、ルート・Web・教材のnpmパッケージの署名、教材のスキーマと内容を確認する。`npm run verify:full` で整形、Goのvet・テスト・競合検査、Webの型検査・テスト・ビルドを行う。 |
 | Chromium E2E | Playwrightで受講画面、Runner接続画面、管理画面を操作する。Labの応答はテスト用データを使う。 |
 
 Goテストには、危険なCompose設定の拒否、loopbackへの公開制限、固定リビジョンやファイルの整合性の検査、準備時にコンテナを起動しないことの確認が含まれる。
 GitHubトークンの権限は `contents: read` に限定し、チェックアウト後のGit認証情報は残さない。追加のSecretは不要。
 実LabのE2EとDocker統合テストはCIで無効にする。実Labの検証は専用VMで別途行う。
+
+### 公開済みのアドバイザリとの照合
+
+両ジョブはPRの差分に加えて既存の依存関係も対象にする。Goは `-scan=package` を使用し、該当する関数が実際に呼ばれるかまでは判定しない。
+npmは署名検証とは別に3つのロックファイルを最後まで検査する。CIで依存関係の自動修正は行わない。
+照合先への接続エラーもジョブの失敗として扱う。
 
 ### SBOMの範囲と取得方法
 
@@ -58,7 +66,9 @@ go -C backend mod download
 go -C backend mod verify
 go -C backend mod tidy -diff
 git diff --exit-code -- backend/go.mod backend/go.sum
+go -C backend run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -show=version -scan=package -test ./...
 for dir in . web lessons; do
+  npm --prefix "$dir" audit --package-lock-only --include=dev --ignore-scripts --audit-level=high
   npm --prefix "$dir" ci --ignore-scripts --no-audit
   npm --prefix "$dir" audit signatures
 done
