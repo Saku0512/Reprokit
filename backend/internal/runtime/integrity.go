@@ -70,11 +70,7 @@ type Artifact struct {
 }
 
 func createLock(lab PreparedLab, normalized []byte) ([]byte, error) {
-	if lab.LabID == practiceID {
-		if !validPractice(lab) {
-			return nil, errors.New("invalid built-in practice artifact")
-		}
-	} else if !labIDPattern.MatchString(lab.LabID) || !shaPattern.MatchString(lab.Artifact.RegistryRevision) || !validRelativePath(lab.Artifact.ManifestPath) || !validRelativePath(lab.Artifact.RuntimeFile) || len(lab.Artifact.Manifest) == 0 || !reviewedSource(lab.Artifact.SourceURL) || !validRelativePath(lab.Artifact.SourceSubdirectory) || (lab.Artifact.Platform != "linux/amd64" && lab.Artifact.Platform != "linux/arm64") {
+	if !labIDPattern.MatchString(lab.LabID) || !shaPattern.MatchString(lab.Artifact.RegistryRevision) || !validRelativePath(lab.Artifact.ManifestPath) || !validRelativePath(lab.Artifact.RuntimeFile) || len(lab.Artifact.Manifest) == 0 || !reviewedSource(lab.Artifact.SourceURL) || !validRelativePath(lab.Artifact.SourceSubdirectory) || (lab.Artifact.Platform != "linux/amd64" && lab.Artifact.Platform != "linux/arm64") {
 		return nil, errors.New("fixed Lab artifact is incomplete")
 	}
 	if err := lab.Guardrails.Validate(); err != nil {
@@ -108,11 +104,7 @@ func createLock(lab PreparedLab, normalized []byte) ([]byte, error) {
 }
 
 func verifyArtifact(session Session) ([]byte, error) {
-	if session.LabID == practiceID {
-		if !validStoredPractice(session) {
-			return nil, errors.New("stored practice identity is invalid")
-		}
-	} else if !labIDPattern.MatchString(session.LabID) || !shaPattern.MatchString(session.SourceRevision) || !shaPattern.MatchString(session.RegistryRevision) || !reviewedSource(session.SourceURL) || !validRelativePath(session.SourceSubdirectory) || (session.Platform != "linux/amd64" && session.Platform != "linux/arm64") {
+	if !labIDPattern.MatchString(session.LabID) || !shaPattern.MatchString(session.SourceRevision) || !shaPattern.MatchString(session.RegistryRevision) || !reviewedSource(session.SourceURL) || !validRelativePath(session.SourceSubdirectory) || (session.Platform != "linux/amd64" && session.Platform != "linux/arm64") {
 		return nil, errors.New("stored Lab identity is invalid")
 	}
 	if len(session.Manifest) == 0 || !validRelativePath(session.ManifestPath) || !validRelativePath(session.RuntimeFile) {

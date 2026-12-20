@@ -40,6 +40,20 @@ func snapshot(ctx context.Context, repository, destination string) (string, erro
 		}
 		paths = append(paths, path)
 	}
+	lessonList, err := gitRead(ctx, repository, 1<<20, "ls-tree", "-r", "-z", "--name-only", revision, "--", "lessons")
+	if err != nil {
+		return "", err
+	}
+	for _, item := range bytes.Split(bytes.TrimSuffix(lessonList, []byte{0}), []byte{0}) {
+		path := string(item)
+		if !strings.HasPrefix(path, "lessons/live-") || !strings.HasSuffix(path, ".json") {
+			continue
+		}
+		if strings.Contains(path, "..") || strings.Contains(path, "\\") || strings.Count(path, "/") != 1 {
+			return "", fmt.Errorf("unexpected committed Lesson path: %s", path)
+		}
+		paths = append(paths, path)
+	}
 	if len(paths) > 32 {
 		return "", errors.New("committed catalog contains too many files")
 	}

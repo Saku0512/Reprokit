@@ -36,7 +36,6 @@ type configuration struct {
 type materializeSource func(context.Context, lab.ResolvedLab, string) (lab.MaterializedSource, error)
 type application struct {
 	server          *runnerapi.LocalServer
-	practice        *practiceService
 	snapshot        string
 	managementToken string
 	organizationID  string
@@ -67,7 +66,7 @@ func newApplication(ctx context.Context, config configuration, provider runtime.
 		}
 		config.administratorSubject = "local:" + config.administratorID
 	}
-	for _, directory := range []string{config.state, filepath.Join(config.state, "labs"), filepath.Join(config.state, "practice"), filepath.Join(config.state, "study"), filepath.Join(config.state, "training"), filepath.Join(config.state, "identity")} {
+	for _, directory := range []string{config.state, filepath.Join(config.state, "labs"), filepath.Join(config.state, "study"), filepath.Join(config.state, "training"), filepath.Join(config.state, "identity")} {
 		if err := privateDirectory(directory); err != nil {
 			return nil, err
 		}
@@ -92,7 +91,18 @@ func newApplication(ctx context.Context, config configuration, provider runtime.
 	if err != nil {
 		return nil, err
 	}
-	catalog, issues, err := lesson.LoadCatalog(filepath.Join(root, "lessons"), func(id string) bool { return id == resolved.ID })
+	resolvedByID := map[string]lab.ResolvedLab{resolved.ID: resolved}
+	catalog, issues, err := lesson.LoadCatalog(filepath.Join(root, "lessons"), func(id string) bool {
+		if _, ok := resolvedByID[id]; ok {
+			return true
+		}
+		candidate, err := (lab.Resolver{}).Resolve(filepath.Join(root, "registry"), revision, id)
+		if err != nil {
+			return false
+		}
+		resolvedByID[id] = candidate
+		return true
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -130,8 +140,14 @@ func newApplication(ctx context.Context, config configuration, provider runtime.
 		return nil, fmt.Errorf("recover Lab resources from a previous Runner: %w", err)
 	}
 	approved := make(map[runnerapi.LessonReference]lab.ResolvedLab)
-	for _, reference := range value.Spec.Labs {
-		approved[runnerapi.LessonReference{LessonID: value.Metadata.ID, LessonVersion: value.Metadata.Version, LabRef: reference.Ref}] = resolved
+	for _, summary := range catalog.List() {
+		current, ok := catalog.Get(summary.ID, summary.Version)
+		if !ok {
+			return nil, errors.New("catalog Lesson version changed")
+		}
+		for _, reference := range current.Spec.Labs {
+			approved[runnerapi.LessonReference{LessonID: summary.ID, LessonVersion: summary.Version, LabRef: reference.Ref}] = resolvedByID[reference.LabID]
+		}
 	}
 	service := &lazyService{manager: manager, approved: approved, materialize: materialize, state: config.state, services: make(map[runnerapi.LessonReference]*runnerapi.LifecycleService), prepared: make(map[string]runtime.PreparedLab)}
 	server, err := lesson.NewLocalServer(catalog, study, service)
@@ -204,24 +220,8 @@ func newApplication(ctx context.Context, config configuration, provider runtime.
 		server.Listener.Close()
 		return nil, err
 	}
-	practiceManager, err := runtime.NewPracticeManager(filepath.Join(config.state, "practice"), provider)
-	if err != nil {
-		server.Listener.Close()
-		return nil, err
-	}
-	practiceToken, err := localSecret()
-	if err != nil {
-		server.Listener.Close()
-		return nil, err
-	}
-	if err := practiceManager.CleanupPractices(ctx); err != nil {
-		server.Listener.Close()
-		return nil, fmt.Errorf("recover Web practice: %w", err)
-	}
-	practice := &practiceService{manager: practiceManager, revision: revision, token: practiceToken}
-	server.Handler = practice.route(server.Handler)
 	cleanup = false
-	return &application{server: server, practice: practice, snapshot: root, managementToken: managementToken, organizationID: config.organizationID, administratorID: config.administratorID, oidcEnabled: oidcEnabled}, nil
+	return &application{server: server, snapshot: root, managementToken: managementToken, organizationID: config.organizationID, administratorID: config.administratorID, oidcEnabled: oidcEnabled}, nil
 }
 
 func validOIDCConfiguration(config configuration) (bool, error) {
@@ -336,11 +336,6 @@ func privateDirectory(path string) error {
 
 func (app *application) Close() {
 	_ = app.server.Listener.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-	defer cancel()
-	if err := app.practice.manager.CleanupPractices(ctx); err != nil {
-		fmt.Fprintln(os.Stderr, "Web演習の回収は次回の起動時に再試行します。")
-	}
 	_ = os.RemoveAll(app.snapshot)
 }
 

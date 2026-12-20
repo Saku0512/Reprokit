@@ -168,6 +168,39 @@ func TestRealCoreWiringDefersPreparationAndRestoresAfterRestart(t *testing.T) {
 	}
 }
 
+func TestReviewedWebLessonsUseSharedRunnerLifecycle(t *testing.T) {
+	provider := &harmlessProvider{}
+	app, err := newApplication(context.Background(), configuration{repository: repositoryFixture(t), state: filepath.Join(t.TempDir(), "state")}, provider, harmlessSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	origin := serveApplication(t, app)
+	var summaries []struct {
+		ID string `json:"id"`
+	}
+	requestJSON(t, origin, app.server.SessionToken, http.MethodGet, "/api/lessons", nil, 200, &summaries)
+	for _, slug := range []string{"struts2-s2-045", "log4j-cve-2021-44228", "nextjs-cve-2025-29927", "spring-cve-2022-22965", "spring-cve-2022-22947"} {
+		id := "web-live/" + slug
+		found := false
+		for _, summary := range summaries {
+			if summary.ID == id {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("reviewed Lesson is missing: %s", id)
+		}
+		var session runtime.Session
+		requestJSON(t, origin, app.server.SessionToken, http.MethodPost, "/api/labs", map[string]any{"lessonId": id, "lessonVersion": "1.0.0", "labRef": "vulnerable"}, 200, &session)
+		if session.LabID != "reprokit/"+slug || session.State != runtime.Prepared || !session.SafetyChecked || session.ExternalExpose {
+			t.Fatalf("unsafe or incorrect Prepare result for %s: %#v", id, session)
+		}
+	}
+	if provider.starts.Load() != 0 {
+		t.Fatal("Prepare started a container")
+	}
+}
+
 func TestSnapshotUsesCommittedArtifactsAndRejectsUnsafeStateDirectory(t *testing.T) {
 	root := repositoryFixture(t)
 	if err := os.MkdirAll(filepath.Join(root, "registry"), 0o700); err != nil {
@@ -216,43 +249,5 @@ func TestPrepareRejectsTamperedAndUnsafeSourceWithoutStarting(t *testing.T) {
 				t.Fatal("unsafe source started")
 			}
 		})
-	}
-}
-
-func TestPracticeRequiresPrivateTokenAndFixedRecords(t *testing.T) {
-	provider := &harmlessProvider{}
-	app, err := newApplication(context.Background(), configuration{repository: repositoryFixture(t), state: filepath.Join(t.TempDir(), "state")}, provider, harmlessSource)
-	if err != nil {
-		t.Fatal(err)
-	}
-	origin := serveApplication(t, app)
-	for _, tc := range []struct {
-		token, body string
-		status      int
-	}{
-		{app.server.SessionToken, "{}", 403},
-		{app.managementToken, "{}", 403},
-		{app.practice.token, `{"action":"start","labId":"browser/struts-rollout","port":1234}`, 400},
-		{app.practice.token, `{"action":"start","labId":"browser/unknown","records":"{}"}`, 422},
-		{app.practice.token, `{"action":"start","labId":"browser/struts-rollout","records":"{}"}`, 422},
-	} {
-		req, err := http.NewRequest("POST", origin+"/_practice", strings.NewReader(tc.body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("X-Reprokit-Practice-Key", tc.token)
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Origin", origin)
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		res.Body.Close()
-		if res.StatusCode != tc.status {
-			t.Fatalf("practice status = %d, want %d", res.StatusCode, tc.status)
-		}
-	}
-	if provider.starts.Load() != 0 {
-		t.Fatal("unexpected container start")
 	}
 }
