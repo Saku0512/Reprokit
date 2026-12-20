@@ -36,6 +36,7 @@ type configuration struct {
 type materializeSource func(context.Context, lab.ResolvedLab, string) (lab.MaterializedSource, error)
 type application struct {
 	server          *runnerapi.LocalServer
+	practice        *practiceService
 	snapshot        string
 	managementToken string
 	organizationID  string
@@ -66,7 +67,7 @@ func newApplication(ctx context.Context, config configuration, provider runtime.
 		}
 		config.administratorSubject = "local:" + config.administratorID
 	}
-	for _, directory := range []string{config.state, filepath.Join(config.state, "labs"), filepath.Join(config.state, "study"), filepath.Join(config.state, "training"), filepath.Join(config.state, "identity")} {
+	for _, directory := range []string{config.state, filepath.Join(config.state, "labs"), filepath.Join(config.state, "practice"), filepath.Join(config.state, "study"), filepath.Join(config.state, "training"), filepath.Join(config.state, "identity")} {
 		if err := privateDirectory(directory); err != nil {
 			return nil, err
 		}
@@ -199,8 +200,24 @@ func newApplication(ctx context.Context, config configuration, provider runtime.
 		server.Listener.Close()
 		return nil, err
 	}
+	practiceManager, err := runtime.NewPracticeManager(filepath.Join(config.state, "practice"), provider)
+	if err != nil {
+		server.Listener.Close()
+		return nil, err
+	}
+	practiceToken, err := localSecret()
+	if err != nil {
+		server.Listener.Close()
+		return nil, err
+	}
+	if err := practiceManager.CleanupPractices(ctx); err != nil {
+		server.Listener.Close()
+		return nil, fmt.Errorf("recover Web practice: %w", err)
+	}
+	practice := &practiceService{manager: practiceManager, revision: revision, token: practiceToken}
+	server.Handler = practice.route(server.Handler)
 	cleanup = false
-	return &application{server: server, snapshot: root, managementToken: managementToken, organizationID: config.organizationID, administratorID: config.administratorID, oidcEnabled: oidcEnabled}, nil
+	return &application{server: server, practice: practice, snapshot: root, managementToken: managementToken, organizationID: config.organizationID, administratorID: config.administratorID, oidcEnabled: oidcEnabled}, nil
 }
 
 func validOIDCConfiguration(config configuration) (bool, error) {
@@ -313,7 +330,15 @@ func privateDirectory(path string) error {
 	return nil
 }
 
-func (app *application) Close() { _ = app.server.Listener.Close(); _ = os.RemoveAll(app.snapshot) }
+func (app *application) Close() {
+	_ = app.server.Listener.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	if err := app.practice.manager.CleanupPractices(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "Web演習の回収は次回の起動時に再試行します。")
+	}
+	_ = os.RemoveAll(app.snapshot)
+}
 
 // 起動と教材閲覧では取得もDocker操作もしない。最初のPrepareだけが固定ソースを取得する。
 type lazyService struct {

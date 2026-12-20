@@ -46,7 +46,7 @@ func run(ctx context.Context) error {
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(app.server.Listener) }()
 	// トークンは端末出力やファイルへ出さず、親Webシェルだけが読む専用パイプへ渡す。
-	if err := json.NewEncoder(bootstrap).Encode(map[string]any{"origin": "http://" + app.server.Listener.Addr().String(), "token": app.server.SessionToken, "managementToken": app.managementToken, "organizationId": app.organizationID, "administratorId": app.administratorID, "oidcEnabled": app.oidcEnabled}); err != nil {
+	if err := json.NewEncoder(bootstrap).Encode(map[string]any{"origin": "http://" + app.server.Listener.Addr().String(), "token": app.server.SessionToken, "practiceToken": app.practice.token, "managementToken": app.managementToken, "organizationId": app.organizationID, "administratorId": app.administratorID, "oidcEnabled": app.oidcEnabled}); err != nil {
 		_ = server.Close()
 		return errors.New("could not initialize the parent Web shell")
 	}
