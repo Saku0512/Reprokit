@@ -2,7 +2,7 @@ module github.com/jphacks/sd_2601
 
 go 1.27
 
-toolchain go1.27.2
+toolchain go1.27.5
 
 require (
 	github.com/coreos/go-oidc/v3 v3.21.0
