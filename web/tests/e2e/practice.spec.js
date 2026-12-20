@@ -129,3 +129,19 @@ test("5教材それぞれの演習環境が独立し、接続失敗を成功と�
   await page.getByRole("button", { name: "状態を再取得" }).click();
   await expect(page.locator(".tm .st")).toHaveText("READY");
 });
+
+test("演習APIのない旧サーバーとDockerの障害を区別して再接続できる", async ({ page }) => {
+  await page.goto("/");
+  const path = "**/practice/browser/struts-rollout";
+  await page.route(path, (route) => route.fulfill({ status: 404 }));
+  await page.locator(".web-lesson-card").first().click();
+  await expect(page.getByRole("alert")).toContainText("演習用のAPIが見つかりません");
+  await page.unroute(path);
+  await page.route(path, (route) => route.fulfill({ status: 502 }));
+  await page.getByRole("button", { name: "状態を再取得" }).click();
+  await expect(page.getByRole("alert")).toContainText("Docker Engine");
+  await page.unroute(path);
+  await page.getByRole("button", { name: "状態を再取得" }).click();
+  await expect(page.locator(".tm .st")).toHaveText("READY");
+  await expect(page.locator(".practice-environment .r1")).toContainText("プレビュー");
+});

@@ -11,6 +11,8 @@ interface Result {
   checkedAt: number;
 }
 interface Session {
+  mode: "docker" | "preview";
+  port?: number;
   state: "ready" | "running" | "stopped";
   labId: string;
   version: string;
@@ -21,6 +23,13 @@ interface Session {
 }
 
 function validSession(s: Session, lesson: WebLesson) {
+  if (s.mode !== "docker" && s.mode !== "preview") return false;
+  if (
+    s.mode === "docker" &&
+    s.state === "running" &&
+    (!s.port || !Number.isInteger(s.port) || s.port < 1024 || s.port > 65535)
+  )
+    return false;
   if (s.labId !== lesson.lab.labId || s.version !== lesson.metadata.version) return false;
   if (s.state === "ready") return s.generation === null && s.observe === null && s.verify === null;
   if (!["running", "stopped"].includes(s.state) || !s.generation || !s.expiresAt) return false;
@@ -57,7 +66,11 @@ export function usePractice(lesson: WebLesson) {
       request.current = controller;
       mutating.current = Boolean(action);
       if (action) setBusy(true);
-      const timeout = window.setTimeout(() => controller.abort(), 8000);
+      const timeout = window.setTimeout(
+        () => controller.abort(),
+        action === "start" ? 95000 : action ? 35000 : 8000,
+      );
+      let status = 0;
       try {
         const response = await fetch(
           "/practice/" + lesson.lab.labId + (action ? "/" + action : ""),
@@ -80,6 +93,7 @@ export function usePractice(lesson: WebLesson) {
             signal: controller.signal,
           },
         );
+        status = response.status;
         if (!response.ok) throw new Error();
         const value: Session = await response.json();
         if (request.current !== controller) return;
@@ -102,7 +116,18 @@ export function usePractice(lesson: WebLesson) {
         if (request.current !== controller) return;
         current.current = null;
         setSession(null);
-        setFailure("演習環境の状態を確認できません。接続を確認して、状態を再取得してください。");
+        const messages: Record<number, string> = {
+          404: "演習用のAPIが見つかりません。Reprokitを最新版で再起動し、ページを再読み込みしてください。",
+          409: "別タブでの操作や停止により演習環境が変わりました。状態を再取得してください。",
+          429: "このPCで起動できる演習は5件までです。使い終わった環境をDESTROYで削除してください。",
+          502: "Dockerの演習環境から応答を確認できません。Docker EngineとComposeの稼働状況、初回はイメージを取得できる接続も確認してください。",
+        };
+        setFailure(
+          messages[status] ??
+            (controller.signal.aborted
+              ? "応答が時間内に届きませんでした。少し待ってから状態を再取得してください。"
+              : "ローカルのReprokitに接続できません。起動を確認して状態を再取得してください。"),
+        );
       } finally {
         window.clearTimeout(timeout);
         if (request.current === controller) {
