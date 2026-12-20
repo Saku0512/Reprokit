@@ -1,0 +1,133 @@
+{
+  "apiVersion": "reprokit.dev/v1alpha1",
+  "kind": "Lesson",
+  "metadata": {
+    "id": "web/moveit-recovery",
+    "version": "1.0.0",
+    "title": "更新後もファイル転送の再開を判断できない"
+  },
+  "spec": {
+    "audience": "Webサービスの保守や障害対応を担当する開発者",
+    "prerequisites": ["Webアプリがデータベースを利用することを知っている"],
+    "durationMinutes": 15,
+    "objectives": [
+      "SQLの命令とデータを分ける理由を説明する",
+      "修正の適用と過去の影響調査を区別する",
+      "再開条件を根拠付きで判断する"
+    ],
+    "case": {
+      "product": "Progress MOVEit Transfer",
+      "affectedVersions": "2023.0系のうち2023.0.1より前の版を扱います。別系列の版や、後続の勧告は今回の判定範囲に含めません。",
+      "background": "Progressのファイル転送製品で、組織が預けたデータの窃取につながる被害が発生しました。米国のCISAとFBIが共同で注意を呼びかけました。\n\n架空の取引先向け転送サービスを一時停止しました。復旧手順では、修正が反映され、事故対応チームが調査と必要な処置を終えたら業務を再開します。更新作業の完了メールだけが届いた段階で、何を確認すべきでしょうか。"
+    },
+    "evidence": {
+      "cves": ["CVE-2023-34362"],
+      "references": [
+        {
+          "type": "cve-record",
+          "title": "CVE-2023-34362",
+          "url": "https://www.cve.org/CVERecord?id=CVE-2023-34362"
+        },
+        {
+          "type": "vendor-advisory",
+          "title": "Progress / 2023年5月の勧告",
+          "url": "https://community.progress.com/s/article/MOVEit-Transfer-Critical-Vulnerability-31May2023"
+        },
+        {
+          "type": "other",
+          "title": "CISA・FBI / 共同勧告（PDF）",
+          "url": "https://www.cisa.gov/sites/default/files/2023-07/aa23-158a-stopransomware-cl0p-ransomware-gang-exploits-moveit-vulnerability_8.pdf"
+        }
+      ]
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/Saku0512/Reprokit/blob/main/LICENSE",
+      "attribution": "教材本文と架空の演習はReprokitのオリジナル（Copyright (c) 2026 JPHACKS）。原典の権利は各発行者に帰属します。"
+    },
+    "labs": [
+      {
+        "ref": "vulnerable",
+        "labId": "browser/moveit-recovery",
+        "purpose": "reproduce"
+      },
+      {
+        "ref": "fixed",
+        "labId": "browser/moveit-recovery",
+        "purpose": "compare-fix"
+      }
+    ],
+    "steps": [
+      {
+        "id": "predict",
+        "title": "停止中の状況を整理する",
+        "instruction": "更新完了の連絡から分かることと、事故対応担当に確認しなければ分からないことを分けます。",
+        "expectedResult": "現在の版と、過去のデータの扱いには別々の証拠が必要だと整理できます。",
+        "observation": "それぞれの証拠はいつの状況を示しますか。",
+        "hints": ["適用前と適用後を時間軸上で分けましょう。"]
+      },
+      {
+        "id": "observe",
+        "title": "修正だけを適用する",
+        "labRef": "vulnerable",
+        "instruction": "転送は停止したまま2023.0.1に変更し、事故対応の記録は未調査として検証します。",
+        "expectedResult": "修正は適用済みになります。調査は未調査で、サービスは停止中です。",
+        "observation": "更新だけで確認できた項目はどれですか。",
+        "hints": ["修正と調査の行を見比べます。"]
+      },
+      {
+        "id": "compare",
+        "title": "調査中の再開案を評価する",
+        "labRef": "vulnerable",
+        "instruction": "演習内で「調査中」と「業務を再開」を選んで検証し、判定を確認します。実際のサービスに変更は加わりません。",
+        "expectedResult": "業務再開の判定は「確認前に再開」になります。",
+        "observation": "記録が調査中のとき、再開の承認に不足している証拠は何ですか。",
+        "hints": ["調査の開始と完了を区別します。"]
+      },
+      {
+        "id": "verify",
+        "title": "再開の条件をそろえる",
+        "labRef": "fixed",
+        "instruction": "担当者から調査と処置の完了記録が届きました。記録に合わせて設定を更新し、対象の修正と転送の状態を確かめます。",
+        "expectedResult": "対象の修正、事故対応、業務再開の3項目を満たします。",
+        "observation": "次の当番に残す記録を、時刻・判断・根拠に分けて考えてください。",
+        "hints": ["復旧手順で求めた2つの前提を照合します。"]
+      }
+    ],
+    "analysis": {
+      "cause": "データベースに渡す値とSQLの命令が十分に分離されていないと、入力が問い合わせの意味を変えることがあります。MOVEit TransferのWebアプリでは、SQLインジェクションによる不正なデータベースアクセスが問題になりました。",
+      "impact": "ファイルを預かるサービスでは、自社に加え、取引先やその利用者の情報にも影響が及び得ます。更新後に正常に動いたことから、過去の情報流出の有無までは判断できません。",
+      "remediation": "製品利用者は対象系列の公式修正を適用し、過去の影響を調べる事故対応と並行して進めます。この教材では完了記録を架空のデータで扱います。自社開発での予防策には、SQL文と値を分離するパラメーター化があります。"
+    },
+    "comparison": {
+      "vulnerable": "転送は停止中。対象の修正も事故調査も未確認です。",
+      "fixed": "対象の修正と調査・処置の完了を確認し、転送を再開しました。",
+      "difference": "適用済みの版は現在の対策の根拠です。適用前の影響については調査記録が別途必要です。",
+      "fixedLabRef": "fixed"
+    },
+    "prevention": [
+      "SQLの命令と入力値を分離し、問い合わせの組み立てをレビューする。",
+      "障害対応表に修正担当、事故調査担当、再開を承認する担当と、それぞれの確認記録を設ける。"
+    ],
+    "assessment": [
+      {
+        "id": "cause",
+        "question": "データベースへの入力を値として渡す理由を説明してください。",
+        "answerExample": "値がSQL文の構造に影響しないようにするため。命令を先に定め、入力をパラメーターで渡して役割を分ける。",
+        "criteria": ["SQL文と値の役割を区別する", "命令の構造を固定する目的を述べる"]
+      },
+      {
+        "id": "evidence",
+        "question": "なぜ2023.0.1への更新だけで再開を決められなかったのでしょうか。",
+        "answerExample": "対象の修正は確認できたが、更新前の影響の調査と必要な処置は未確認だった。演習の再開基準を満たしていない。",
+        "criteria": ["修正済みの証拠を示す", "過去の影響と現在の状態を区別する"]
+      },
+      {
+        "id": "transfer",
+        "question": "交代する担当者へ何を引き継ぎますか。",
+        "answerExample": "稼働版と適用日時、調査担当者が確認した対象期間と必要な処置の完了、再開を判断した時刻と責任者を記録する。",
+        "criteria": ["適用と調査の記録を別々に示す", "再開判断を追跡できる"]
+      }
+    ]
+  }
+}

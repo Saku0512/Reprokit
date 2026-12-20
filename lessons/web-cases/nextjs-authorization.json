@@ -1,0 +1,136 @@
+{
+  "apiVersion": "reprokit.dev/v1alpha1",
+  "kind": "Lesson",
+  "metadata": {
+    "id": "web/nextjs-authorization",
+    "version": "1.0.0",
+    "title": "ログインすると他の利用者の請求書も見える"
+  },
+  "spec": {
+    "audience": "Webアプリでログイン後の画面やAPIを実装する開発者",
+    "prerequisites": [
+      "ログインの仕組みを知っている",
+      "画面の表示とデータ取得が別々の処理だと分かる"
+    ],
+    "durationMinutes": 15,
+    "objectives": [
+      "認証と認可の違いを請求書の例で説明する",
+      "フレームワークの修正とアプリ固有の権限確認を区別する",
+      "許可する場合と拒否する場合を対にしたテストを考える"
+    ],
+    "case": {
+      "product": "Next.js Middleware",
+      "affectedVersions": "セルフホストのNext.js 14系（14.0.0以上14.2.25未満）を例にします。ほかの系列・配信形態は公式情報で確認してください。",
+      "background": "Next.jsの認可に関わる問題です。Vercelの調査では、セルフホストの構成に影響があり、静的エクスポートは対象外とされました。\n\n架空の請求書サービスで、青木さんと森さんはどちらもログイン済みです。今回の請求書の所有者は青木さんです。画面の入口で認可を行う仕組みをMiddlewareと呼びます。ここではデータ取得層だけでも所有者を区別できるかを考えます。"
+    },
+    "evidence": {
+      "cves": ["CVE-2025-29927"],
+      "references": [
+        {
+          "type": "cve-record",
+          "title": "CVE-2025-29927",
+          "url": "https://www.cve.org/CVERecord?id=CVE-2025-29927"
+        },
+        {
+          "type": "vendor-advisory",
+          "title": "Next.js / 公式アドバイザリ",
+          "url": "https://github.com/vercel/next.js/security/advisories/GHSA-f82v-jwr5-mffw"
+        },
+        {
+          "type": "other",
+          "title": "Vercel / 影響範囲の調査報告",
+          "url": "https://vercel.com/blog/postmortem-on-next-js-middleware-bypass"
+        }
+      ]
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/Saku0512/Reprokit/blob/main/LICENSE",
+      "attribution": "教材本文と架空の演習はReprokitのオリジナル（Copyright (c) 2026 JPHACKS）。原典の権利は各発行者に帰属します。"
+    },
+    "labs": [
+      {
+        "ref": "vulnerable",
+        "labId": "browser/nextjs-authorization",
+        "purpose": "reproduce"
+      },
+      {
+        "ref": "fixed",
+        "labId": "browser/nextjs-authorization",
+        "purpose": "compare-fix"
+      }
+    ],
+    "steps": [
+      {
+        "id": "predict",
+        "title": "閲覧可否を予想する",
+        "instruction": "青木さんと森さんのログイン状態は同じです。2人の結果をそれぞれ予想し、判断に必要な情報を挙げます。",
+        "expectedResult": "このサービスでは青木さんだけが対象の請求書を閲覧できます。",
+        "observation": "ログインできた事実だけで何が分かり、何が分かりませんか。",
+        "hints": ["請求書ごとに所有者が決まります。"]
+      },
+      {
+        "id": "observe",
+        "title": "フレームワークの修正を確認する",
+        "labRef": "vulnerable",
+        "instruction": "Next.jsを14.2.25に変更し、データ取得層の追加判定なしで検証します。表は取得層単体の判定を示します。",
+        "expectedResult": "公式修正は適用済みです。取得層に独自の判定がないため、演習の単体テストでは2人とも表示されます。",
+        "observation": "修正版の製品自体が未修正だと結論付けられますか。",
+        "hints": ["フレームワークの修正と追加のアプリ要件を別々に見ます。"]
+      },
+      {
+        "id": "compare",
+        "title": "一律の判定を試す",
+        "labRef": "vulnerable",
+        "instruction": "データ取得層で全員を拒否して検証します。次に、所有者を照合する設定で、判定材料をログインの有無だけにして比べます。",
+        "expectedResult": "前者では2人とも非表示、後者では2人とも表示されます。",
+        "observation": "どちらの案も条件を満たせない理由を、2人の立場から考えます。",
+        "hints": ["本人の利用と他者の拒否はそれぞれ独立した要件です。"]
+      },
+      {
+        "id": "verify",
+        "title": "所有者単位の認可を確かめる",
+        "labRef": "fixed",
+        "instruction": "取得層で所有者を照合し、本人と他の利用者の結果が分かれるように必要な情報を選びます。",
+        "expectedResult": "公式修正が適用済みで、本人には表示、他の利用者には非表示となります。",
+        "observation": "請求書の所有者が森さんに変わったらどうなるべきですか。",
+        "hints": ["ログインした人のIDと、データに記録された所有者IDを比べます。"]
+      }
+    ],
+    "analysis": {
+      "cause": "認証は「誰か」を確かめ、認可は「その人に対象の操作を許してよいか」を判断します。Next.jsではMiddlewareだけで認可を行っていると、その判定が働かない場合に保護が失われる問題がありました。",
+      "impact": "保護された情報が権限のない利用者に見えるおそれがあります。この演習は当時の不具合の背景を踏まえ、架空の請求書でデータ取得層の認可を確認します。特定の組織で請求書が流出したという報告ではありません。",
+      "remediation": "14系では14.2.25に公式修正が入りました。加えてこのサービスでは、サーバー側の信頼できる利用者情報と請求書の所有者を取得時に照合します。追加の認可要件は製品の修正とは別に検証します。"
+    },
+    "comparison": {
+      "vulnerable": "取得層に独自の認可がなく、取得層単体では2人を区別できません。",
+      "fixed": "フレームワークの修正に加え、取得層でも青木さんにだけ表示します。",
+      "difference": "本人が利用できることを維持しながら、他の利用者への表示を防げました。",
+      "fixedLabRef": "fixed"
+    },
+    "prevention": [
+      "データを返す直前に対象ごとの認可を実施し、複数の画面やAPIから共通で利用する。",
+      "本人と他の利用者のテストを対にし、所有者を入れ替えたケースも確認する。"
+    ],
+    "assessment": [
+      {
+        "id": "cause",
+        "question": "青木さんと森さんはともにログイン済みです。どの情報が認可に必要ですか。",
+        "answerExample": "ログインした利用者を信頼できるIDで特定し、対象の請求書の所有者IDと照合する。ログインの有無だけでは権限を区別できない。",
+        "criteria": ["認証と認可の役割を区別する", "対象の所有者との関係を説明する"]
+      },
+      {
+        "id": "evidence",
+        "question": "公式修正を適用した直後に、取得層の判定が不合格になった理由は何ですか。",
+        "answerExample": "製品の対象修正は反映されたが、テストは取得層だけでも所有者を区別できるという追加要件も確認していた。取得層にはその判定がなかった。",
+        "criteria": ["公式修正の成否を誤解しない", "どの層の追加条件なのかを述べる"]
+      },
+      {
+        "id": "transfer",
+        "question": "別の請求書で所有者が森さんだった場合、どんな回帰テストを追加しますか。",
+        "answerExample": "森さんには表示され、青木さんには表示されないことを同じ請求書で検証する。特定の利用者だけを許可する誤った実装も検出できる。",
+        "criteria": ["許可と拒否を両方検証する", "所有者の入れ替えが必要な理由を述べる"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "apiVersion": "reprokit.dev/v1alpha1",
+  "kind": "Lesson",
+  "metadata": {
+    "id": "web/http2-termination",
+    "version": "1.0.0",
+    "title": "同じWebサービスでも経路ごとに対策が異なる"
+  },
+  "spec": {
+    "audience": "Webアプリの構成や運用にも関わる開発者",
+    "prerequisites": ["ブラウザとサーバーの間に中継機器が入る場合があると知っている"],
+    "durationMinutes": 15,
+    "objectives": [
+      "HTTP/2を処理する場所を経路ごとに特定する",
+      "対策の適用状況と業務上の可用性を区別する",
+      "運用担当が異なる経路の確認方法を設計する"
+    ],
+    "case": {
+      "product": "HTTP/2 Rapid Reset（Apache Tomcatの事例）",
+      "affectedVersions": "複数のHTTP/2実装に関係する問題です。Apache Tomcat 10.1系の対象は10.1.0-M1〜10.1.13です。",
+      "background": "2023年、複数の事業者が大規模なサービス妨害を報告しました。Cloudflareはピーク時に毎秒2億件を超えるリクエストを観測しています。\n\n架空の予約サービスには2つの入口があります。公開窓口は事業者のゲートウェイでHTTP/2の処理を終えます。社内窓口ではTomcatが直接処理します。この処理の終点を「終端」と呼びます。どちらもHTTP/2での提供を続けるのが今回の条件です。"
+    },
+    "evidence": {
+      "cves": ["CVE-2023-44487"],
+      "references": [
+        {
+          "type": "cve-record",
+          "title": "CVE-2023-44487",
+          "url": "https://www.cve.org/CVERecord?id=CVE-2023-44487"
+        },
+        {
+          "type": "vendor-advisory",
+          "title": "Apache / Tomcat 10の修正履歴",
+          "url": "https://tomcat.apache.org/security-10.html"
+        },
+        {
+          "type": "other",
+          "title": "Cloudflare / 2023年の観測報告",
+          "url": "https://blog.cloudflare.com/zero-day-rapid-reset-http2-record-breaking-ddos-attack/"
+        }
+      ]
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/Saku0512/Reprokit/blob/main/LICENSE",
+      "attribution": "教材本文と架空の演習はReprokitのオリジナル（Copyright (c) 2026 JPHACKS）。原典の権利は各発行者に帰属します。"
+    },
+    "labs": [
+      {
+        "ref": "vulnerable",
+        "labId": "browser/http2-termination",
+        "purpose": "reproduce"
+      },
+      {
+        "ref": "fixed",
+        "labId": "browser/http2-termination",
+        "purpose": "compare-fix"
+      }
+    ],
+    "steps": [
+      {
+        "id": "predict",
+        "title": "経路を描き分ける",
+        "instruction": "公開窓口と社内窓口の通信が、それぞれどこでHTTP/2として処理されるか予想します。",
+        "expectedResult": "公開窓口の終端はゲートウェイ、社内窓口の終端はTomcatになります。",
+        "observation": "同じ画面を提供していても異なるのはどの部分でしょうか。",
+        "hints": ["アプリの名前ではなく、HTTP/2の処理を受け持つ装置に注目します。"]
+      },
+      {
+        "id": "observe",
+        "title": "事業者の報告を反映する",
+        "labRef": "vulnerable",
+        "instruction": "ゲートウェイの対策適用だけを確認済みに変えて検証します。ほかの項目は初期値のままにします。",
+        "expectedResult": "公開窓口の対策が確認済みになります。社内窓口のTomcatは10.1.13のままです。",
+        "observation": "事業者が確認できる範囲はどこまでですか。",
+        "hints": ["社内の接続がゲートウェイを通るか確認します。"]
+      },
+      {
+        "id": "compare",
+        "title": "一時的な停止案を比較する",
+        "labRef": "vulnerable",
+        "instruction": "演習内で両方の窓口をHTTP/1.1のみに変更し、業務要件の判定を読みます。",
+        "expectedResult": "HTTP/2提供は停止になります。社内の稼働版は変わりません。",
+        "observation": "一時的に経路を使わないことと、部品を更新することの違いは何ですか。",
+        "hints": ["プロトコルと製品の版は独立した設定です。"]
+      },
+      {
+        "id": "verify",
+        "title": "両経路での提供を確認する",
+        "labRef": "fixed",
+        "instruction": "社内窓口の修正を反映し、両方でHTTP/2の利用を継続する構成を検証します。",
+        "expectedResult": "事業者の確認記録とTomcat 10.1.14の両方があり、HTTP/2を提供できる状態です。",
+        "observation": "この検証結果だけでは判断できない性能上の情報は何ですか。",
+        "hints": ["ここでは実通信や負荷計測を行っていません。"]
+      }
+    ],
+    "analysis": {
+      "cause": "HTTP/2では1つの接続で複数の処理が並行します。利用者側が処理を取り消しても、サーバーがすでに使った資源は戻らず、進行中の仕事もすぐに消えるとは限りません。取り消しの扱いはHTTP/2を処理する各実装に依存します。",
+      "impact": "資源が足りなくなると、通常の予約にも遅延や失敗が発生し得ます。被害の中心は可用性です。事業者の観測値は実際の報告で、今回の演習で計測した値ではありません。",
+      "remediation": "Apache Tomcat 10.1系では10.1.14で対象の修正が入りました。ゲートウェイは事業者の対策報告を照合し、社内側は稼働版を確かめます。さらにサービスが必要なプロトコルで利用できるかを別に確認します。"
+    },
+    "comparison": {
+      "vulnerable": "公開側の対策は未確認。社内側はTomcat 10.1.13です。",
+      "fixed": "公開側の報告を確認し、社内側を10.1.14に更新。どちらもHTTP/2を提供します。",
+      "difference": "対策を裏付ける資料が経路ごとに異なります。稼働状況だけでは対策の有無は分かりません。",
+      "fixedLabRef": "fixed"
+    },
+    "prevention": [
+      "経路図に終端の製品名・版・担当者を記入し、構成変更時に更新する。",
+      "更新の前後で通常利用時の応答時間とエラー率を比較する。"
+    ],
+    "assessment": [
+      {
+        "id": "cause",
+        "question": "HTTP/2を処理する場所を調べる必要があるのはなぜですか。",
+        "answerExample": "取り消し処理を行う実装に対策が必要なため。公開側はゲートウェイ、社内側はTomcatが担当している。",
+        "criteria": ["原因と処理の担当を結び付ける", "2つの終端を正しく挙げる"]
+      },
+      {
+        "id": "evidence",
+        "question": "事業者の報告を受け取った直後、何が未確認でしたか。",
+        "answerExample": "公開側の確認は取れたが、別経路の社内側は10.1.13のままで、対象の修正が反映されていなかった。",
+        "criteria": ["報告が有効な範囲を示す", "社内側の版を根拠にする"]
+      },
+      {
+        "id": "transfer",
+        "question": "新たに委託先用の窓口を追加するとき、台帳には何を記載しますか。",
+        "answerExample": "委託先からの経路と終端製品、管理者、製品の版または対策報告の参照先、通常利用の動作確認結果を記録する。",
+        "criteria": ["終端と責任者が分かる", "対策と業務継続の証拠を区別する"]
+      }
+    ]
+  }
+}
