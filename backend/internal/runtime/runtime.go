@@ -177,6 +177,10 @@ func (manager *Manager) Prepare(ctx context.Context, lab PreparedLab) (Session, 
 	if lab.LabID != "vulhub/filebrowser-cve-2026-54088" || !shaPattern.MatchString(lab.SourceRevision) {
 		return Session{}, errors.New("only the fixed File Browser Lab revision may be prepared")
 	}
+	return manager.prepare(ctx, lab)
+}
+
+func (manager *Manager) prepare(ctx context.Context, lab PreparedLab) (Session, error) {
 	inspection, err := security.InspectComposeWithGuardrails(lab.Compose, lab.Guardrails)
 	if err != nil {
 		return Session{}, fmt.Errorf("inspect Compose: %w", err)
@@ -220,6 +224,11 @@ func (manager *Manager) Start(ctx context.Context, id string) (Session, error) {
 				return manager.startFailure(ctx, session, err)
 			}
 		}
+		if session.LabID == practiceID {
+			if err := manager.publishRecords(ctx, *session); err != nil {
+				return manager.startFailure(ctx, session, err)
+			}
+		}
 		resources, err := manager.provider.Inspect(ctx, session.Project, session.Compose)
 		if err != nil {
 			return manager.startFailure(ctx, session, err)
@@ -232,6 +241,9 @@ func (manager *Manager) Start(ctx context.Context, id string) (Session, error) {
 			return manager.startFailure(ctx, session, errors.New("Lab disk usage exceeds the fixed limit"))
 		}
 		expiresAt := time.Now().UTC().Add(time.Duration(session.Guardrails.MaxRuntimeSeconds) * time.Second)
+		if session.LabID == practiceID && session.ExpiresAt != nil {
+			expiresAt = *session.ExpiresAt
+		}
 		session.State, session.Resources, session.Failure, session.ExpiresAt, session.StopReason = Running, resources, nil, &expiresAt, ""
 		return nil
 	})
@@ -410,7 +422,7 @@ func (manager *Manager) Status(ctx context.Context, id string) (Session, error) 
 }
 
 func (manager *Manager) startFailure(ctx context.Context, session *Session, startErr error) error {
-	cleanupErr := manager.provider.Delete(ctx, session.Project, session.Compose, false)
+	cleanupErr := manager.provider.Delete(ctx, session.Project, session.Compose, session.LabID == practiceID)
 	resources, _ := manager.provider.Inspect(ctx, session.Project, session.Compose)
 	message := startErr.Error()
 	if cleanupErr != nil {
