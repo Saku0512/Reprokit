@@ -47,6 +47,9 @@ export function createLearnerActionHandler({
       case "home":
         update({ view: "list" });
         break;
+      case "web-labs":
+        update({ view: "web-labs" });
+        break;
       case "notes":
         menuRef.current?.close();
         setMenuOpen(false);

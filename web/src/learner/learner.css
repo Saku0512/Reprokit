@@ -1,4 +1,5 @@
 @import "../shared/tailwind.css";
+@import "./web-cve-labs.css";
 
 :root {
   --bg: #eef2f4;

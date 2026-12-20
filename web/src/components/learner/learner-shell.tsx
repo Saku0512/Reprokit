@@ -2,6 +2,7 @@ import type { MouseEvent, RefObject } from "react";
 import type { LearningNote, NoteAnswerID } from "../../learner/learning-note.ts";
 import type { LearnerState } from "../../learner/lesson-data.ts";
 import { LessonList } from "./lesson-catalog.tsx";
+import { WebCveLabs } from "./web-cve-labs.tsx";
 import { ConsoleDialog, LearnerHeader, LearnerMenuDialog } from "./learner-chrome.tsx";
 import { LabModal } from "./lab-modal.tsx";
 import { LessonDetail } from "./lesson-views.tsx";
@@ -68,7 +69,7 @@ export function LearnerShell({
   return (
     <div onClick={onAction}>
       <div
-        className={`app ${state.view === "detail" ? "learning" : state.view === "notes" || state.view === "note" ? "notes" : ""}`}
+        className={`app ${state.view === "detail" ? "learning" : state.view === "list" ? "" : "notes"}`}
       >
         <LearnerHeader
           state={state}
@@ -79,6 +80,7 @@ export function LearnerShell({
         />
         <div id="view" ref={viewRef} style={{ minHeight: 0, overflow: "hidden" }}>
           {state.view === "list" ? <LessonList state={state} /> : null}
+          {state.view === "web-labs" ? <WebCveLabs /> : null}
           {state.view === "detail" ? (
             <LessonDetail state={state} onPhaseChange={onPhaseChange} />
           ) : null}

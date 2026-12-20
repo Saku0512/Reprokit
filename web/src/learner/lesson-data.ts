@@ -26,7 +26,7 @@ export interface SampleLesson {
 }
 
 export interface LearnerState {
-  view: "list" | "detail" | "notes" | "note";
+  view: "list" | "detail" | "notes" | "note" | "web-labs";
   cat: string;
   p: number;
   revealed: number;

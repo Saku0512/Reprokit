@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import type { StateProps } from "../../learner/lesson-data.ts";
 import { L, PH } from "../../learner/lesson-data.ts";
+import { webCveLabs } from "../../learner/web-cve-labs.ts";
 
 export function LessonList({ state: S }: StateProps) {
   const cats = [
@@ -23,6 +24,10 @@ export function LessonList({ state: S }: StateProps) {
             </Fragment>
           ))}
           <nav className="sidebar-notes" aria-label="学習の振り返り">
+            <button className="cat" data-a="web-labs">
+              <span>Web事例ラボ</span>
+              <span>{webCveLabs.length}</span>
+            </button>
             <button className="cat" data-a="notes">
               {"まとめノート →"}
             </button>
