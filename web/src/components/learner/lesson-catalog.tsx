@@ -1,11 +1,12 @@
 import { Fragment } from "react";
 import type { StateProps } from "../../learner/lesson-data.ts";
 import { L, PH } from "../../learner/lesson-data.ts";
-import { webCveLabs } from "../../learner/web-cve-labs.ts";
+import { readDraft, webLessons } from "../../learner/web-lessons.ts";
 
 export function LessonList({ state: S }: StateProps) {
   const cats = [
-    ["all", "すべて", L.length],
+    ["all", "すべて", L.length + webLessons.length],
+    ["web", "Web事例", webLessons.length],
     ["コマンドインジェクション", "コマンドインジェクション", 1],
     ["パストラバーサル", "パストラバーサル", 1],
   ];
@@ -24,10 +25,6 @@ export function LessonList({ state: S }: StateProps) {
             </Fragment>
           ))}
           <nav className="sidebar-notes" aria-label="学習の振り返り">
-            <button className="cat" data-a="web-labs">
-              <span>Web事例ラボ</span>
-              <span>{webCveLabs.length}</span>
-            </button>
             <button className="cat" data-a="notes">
               {"まとめノート →"}
             </button>
@@ -94,6 +91,34 @@ export function LessonList({ state: S }: StateProps) {
                 </Fragment>
               );
             })}
+            {(S.cat === "all" || S.cat === "web") &&
+              webLessons.map((lesson) => {
+                const { metadata, spec } = lesson;
+                const answers = Object.values(readDraft(lesson).answers).filter((a) =>
+                  a.trim(),
+                ).length;
+                return (
+                  <button
+                    className="lcard web-lesson-card"
+                    key={metadata.id}
+                    data-a="web-lesson"
+                    data-v={metadata.id}
+                  >
+                    <span>
+                      <small>{spec.case.product}</small>
+                      <b>{metadata.title}</b>
+                      <span className="pill">ブラウザ演習</span>
+                      <small>　{spec.durationMinutes}分</small>
+                      {answers > 0 && (
+                        <small>
+                          　回答 {answers}/{spec.assessment.length}
+                        </small>
+                      )}
+                    </span>
+                    <span aria-hidden="true">→</span>
+                  </button>
+                );
+              })}
           </div>
         </section>
       </div>

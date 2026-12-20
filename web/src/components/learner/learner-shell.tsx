@@ -2,7 +2,8 @@ import type { MouseEvent, RefObject } from "react";
 import type { LearningNote, NoteAnswerID } from "../../learner/learning-note.ts";
 import type { LearnerState } from "../../learner/lesson-data.ts";
 import { LessonList } from "./lesson-catalog.tsx";
-import { WebCveLabs } from "./web-cve-labs.tsx";
+import { WebLessonView } from "./web-lesson-view.tsx";
+import { webLessons } from "../../learner/web-lessons.ts";
 import { ConsoleDialog, LearnerHeader, LearnerMenuDialog } from "./learner-chrome.tsx";
 import { LabModal } from "./lab-modal.tsx";
 import { LessonDetail } from "./lesson-views.tsx";
@@ -66,6 +67,7 @@ export function LearnerShell({
   onNoteRead,
   onNoteBack,
 }: LearnerShellProps) {
+  const selected = webLessons.find((l) => l.metadata.id === state.webLessonId);
   return (
     <div onClick={onAction}>
       <div
@@ -79,8 +81,12 @@ export function LearnerShell({
           onDarkToggle={onDarkToggle}
         />
         <div id="view" ref={viewRef} style={{ minHeight: 0, overflow: "hidden" }}>
-          {state.view === "list" ? <LessonList state={state} /> : null}
-          {state.view === "web-labs" ? <WebCveLabs /> : null}
+          {state.view === "list" || (state.view === "web-lesson" && !selected) ? (
+            <LessonList state={state} />
+          ) : null}
+          {state.view === "web-lesson" && selected ? (
+            <WebLessonView key={selected.storageKey} lesson={selected} />
+          ) : null}
           {state.view === "detail" ? (
             <LessonDetail state={state} onPhaseChange={onPhaseChange} />
           ) : null}

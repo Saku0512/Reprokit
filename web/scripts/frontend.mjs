@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import postcss from "postcss";
 import tailwindcss from "@tailwindcss/postcss";
+import { learnerLessons } from "./web-lessons.mjs";
 
 export async function buildFrontend({ write = true, logLevel } = {}) {
   await build({
@@ -19,7 +20,10 @@ export async function buildFrontend({ write = true, logLevel } = {}) {
     format: "esm",
     jsx: "automatic",
     loader: { ".woff": "file", ".woff2": "file" },
-    define: { "process.env.NODE_ENV": '"production"' },
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      __REPROKIT_WEB_LESSONS__: JSON.stringify(await learnerLessons()),
+    },
     plugins: [
       {
         name: "tailwindcss",

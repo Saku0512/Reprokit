@@ -25,7 +25,7 @@ async function deployLab(page) {
 test("教材一覧は分野ごとの件数を表示する", async ({ page }) => {
   await mockRunner(page);
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "すべて 2", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "すべて 7", exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "コマンドインジェクション 1", exact: true }),
   ).toBeVisible();

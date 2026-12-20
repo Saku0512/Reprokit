@@ -1,9 +1,17 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { mockRunner } from "./fixture.js";
+import { learnerLessons } from "../../scripts/web-lessons.mjs";
 import { PH } from "../../src/learner/lesson-data.ts";
 
 const sample = await readFile(new URL("../../../docs/ui/ui_sample.html", import.meta.url), "utf8");
+
+const webCards = (await learnerLessons())
+  .map(
+    ({ metadata, spec }) =>
+      `<button class="lcard web-lesson-card"><span><small>${spec.case.product}</small><b>${metadata.title}</b><span class="pill">ブラウザ演習</span><small>　${spec.durationMinutes}分</small></span><span aria-hidden="true">→</span></button>`,
+  )
+  .join("");
 
 async function ready(page) {
   await page.evaluate(() => document.fonts.ready);
@@ -64,9 +72,14 @@ for (const width of [1440, 390]) {
         contentType: "text/html",
         // 章数と削除済みのヘッダー文言を現行仕様へ合わせ、残りのレイアウトを比較する。
         body: sample
+          .replace('["all", "すべて", L.length],', '["all", "すべて", 7], ["web", "Web事例", 5],')
+          .replace(
+            '.join("")}</div></section></div>',
+            '.join("")}' + webCards + "</div></section></div>",
+          )
           .replace(
             '<p class="note2">',
-            '<nav class="sidebar-notes" aria-label="学習の振り返り"><button class="cat" data-a="web-labs"><span>Web事例ラボ</span><span>5</span></button><button class="cat" data-a="notes">まとめノート →</button></nav><p class="note2">',
+            '<nav class="sidebar-notes" aria-label="学習の振り返り"><button class="cat" data-a="notes">まとめノート →</button></nav><p class="note2">',
           )
           .replaceAll("/ 5</em>", `/ ${PH.length}</em>`)
           .replace(/<span\b[^>]*>\s*実際のCVEを、自分で試して理解する\s*<\/span\s*>/, "")
@@ -99,7 +112,7 @@ test("教材の操作、Runnerでの起動・停止・削除、完了表示", as
   await page.getByRole("button", { name: "パストラバーサル 1", exact: true }).click();
   await expect(page.locator(".lcard")).toHaveCount(1);
   await expect(page.locator(".lcard")).toBeDisabled();
-  await page.getByRole("button", { name: "すべて 2", exact: true }).click();
+  await page.getByRole("button", { name: "すべて 7", exact: true }).click();
   await page.locator('[data-a="open"]').first().click();
   await startLesson(page);
   await expect(page.locator("#phase-0 .note")).toContainText("有効な認証情報を用意していません");
