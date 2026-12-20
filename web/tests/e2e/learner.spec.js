@@ -150,6 +150,35 @@ test("キーボードで教材・Lab・回答・後片付けまで進み、再�
   await page.screenshot({ path: join(testOutputDir, "learner-desktop.png"), fullPage: true });
 });
 
+test("キャンセル直後に確認を開き直しても、2回目の確定でだけ起動する", async ({ page }) => {
+  const fixture = await mockRunner(page);
+  const starts = () =>
+    fixture.calls.filter(
+      (call) => call.path.startsWith("/api/labs/") && call.path.endsWith("/start"),
+    );
+  await page.goto("/runner");
+  await page.getByRole("button", { name: "学習を始める" }).click();
+  await vulnerable(page).getByRole("button", { name: "Labを準備する" }).click();
+  const start = vulnerable(page).getByRole("button", { name: "安全性を確認して起動する" });
+  await start.click();
+
+  // 1回目のcloseが届く前に同じダイアログを再表示し、その通知後に2回目を確定する。
+  await start.evaluate(async (button) => {
+    const dialog = document.querySelector("#confirmation");
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener("close", resolve, { once: true }),
+    );
+    dialog.requestClose();
+    button.click();
+    await closed;
+  });
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(starts()).toHaveLength(0);
+  await page.getByRole("button", { name: "確認してLabを起動する", exact: true }).click();
+  await expect(vulnerable(page)).toContainText("稼働中");
+  expect(starts()).toHaveLength(1);
+});
+
 test("起動失敗のSessionを保持し、再読み込み後に停止・削除で回復できる", async ({ page }) => {
   const fixture = await mockRunner(page, { failStart: true });
   await page.goto("/runner");

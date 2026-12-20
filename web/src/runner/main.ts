@@ -419,14 +419,18 @@ function bindEvents() {
 function confirm(title: string, body: string, label: string): Promise<boolean> {
   requiredElement("#dialog-title").textContent = title;
   requiredElement("#dialog-body").innerHTML = body;
-  requiredElement("#dialog-confirm").textContent = label;
-  dialog.returnValue = "cancel";
-  dialog.showModal();
-  return new Promise<boolean>((resolve) =>
-    dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), {
-      once: true,
-    }),
-  );
+  const confirmButton = requiredElement<HTMLButtonElement>("#dialog-confirm");
+  confirmButton.textContent = label;
+  return new Promise<boolean>((resolve) => {
+    // closeは次の表示後に届くことがあるため、操作した時点で今回の結果を確定する。
+    dialog.oncancel = () => resolve(false);
+    dialog.onsubmit = (event) => {
+      event.preventDefault();
+      dialog.close();
+      resolve(event.submitter === confirmButton);
+    };
+    dialog.showModal();
+  });
 }
 
 async function labAction(ref: string | undefined, operation: string | undefined) {
