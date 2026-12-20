@@ -1,0 +1,186 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REPROKIT_RUN_DOCKER_TESTS: "0"
+  REPROKIT_RUN_FILEBROWSER_E2E: "0"
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+
+  security:
+    name: Supply chain and SBOM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Check dependency sources and generate CycloneDX and SPDX
+        run: bash .github/scripts/sbom.sh "$RUNNER_TEMP/sbom"
+
+      - name: Save verified SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reprokit-sbom-${{ github.sha }}
+          path: ${{ runner.temp }}/sbom/
+          if-no-files-found: error
+          retention-days: 30
+
+  govulncheck:
+    name: govulncheck
+    needs: security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+
+      - name: Check Go package versions against published advisories
+        working-directory: backend
+        run: |
+          go mod download
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -show=version -scan=package -test ./...
+
+  npm-audit:
+    name: npm audit
+    needs: security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Audit all npm lockfiles including development dependencies
+        run: |
+          # 途中で失敗しても残りのロックファイルを確認する。
+          status=0
+          for dir in . web lessons; do
+            echo "::group::npm audit ($dir)"
+            npm --prefix "$dir" audit --package-lock-only --include=dev --ignore-scripts --audit-level=high || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+
+  verify:
+    name: Go, Web and Lessons
+    needs: security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # CIでは作業ツリーに差分がないため、変更前のコミットと比較する。
+      - name: Check whitespace in the change
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && !github.event.created)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: git diff --check "$BASE_SHA" HEAD
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+            lessons/package-lock.json
+
+      - name: Verify Go modules and dependency files
+        run: |
+          go -C backend mod download
+          go -C backend mod verify
+          go -C backend mod tidy -diff
+          git diff --exit-code -- backend/go.mod backend/go.sum
+
+      - name: Install locked npm packages and verify signatures
+        run: |
+          for dir in . web lessons; do
+            npm --prefix "$dir" ci --ignore-scripts --no-audit
+            npm --prefix "$dir" audit signatures
+          done
+
+      - name: Check lesson content and schema
+        run: npm --prefix lessons test
+
+      - name: Check formatting, Go tests including race, Web lint, tests and build
+        run: npm run verify:full
+
+  e2e:
+    name: Chromium E2E
+    needs: security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install locked Web packages and verify signatures
+        run: |
+          npm --prefix web ci --ignore-scripts --no-audit
+          npm --prefix web audit signatures
+
+      - name: Install Chromium headless shell
+        run: npm run web:browser:install -- --with-deps --only-shell
+
+      - name: Run browser tests with mock Lab responses
+        run: npm run web:test:e2e
