@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import type { LearnerLesson, LabSession } from "../../shared/types.ts";
-import { canStart, endpointURL, stateLabels, StudyApi } from "../../shared/study-api.ts";
+import { ApiError, canStart, endpointURL, stateLabels, StudyApi } from "../../shared/study-api.ts";
 import { localRecord, saveLocal } from "../../shared/storage.ts";
 
 const api = new StudyApi(
@@ -31,13 +31,18 @@ export function LiveLessonView({ lesson }: { lesson: LearnerLesson }) {
   const [failure, setFailure] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const sessionKey = key + ":session";
+  const [rememberedID, setRememberedID] = useState<string | null>(() => {
+    const saved = localRecord<unknown>(sessionKey, null);
+    return typeof saved === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(saved)
+      ? saved
+      : null;
+  });
 
   useEffect(() => {
-    const id = localRecord<unknown>(sessionKey, null);
-    if (typeof id !== "string") return;
+    if (!rememberedID) return;
     let active = true;
     api
-      .status(id)
+      .status(rememberedID)
       .then((value) => {
         if (!active) return;
         if (value.labId !== lesson.spec.labs[0].labId) {
@@ -45,11 +50,17 @@ export function LiveLessonView({ lesson }: { lesson: LearnerLesson }) {
           return;
         }
         setSession(value.state === "deleted" ? null : value);
-        if (value.state === "deleted") saveLocal(sessionKey, null);
+        if (value.state === "deleted") {
+          setRememberedID(null);
+          saveLocal(sessionKey, null);
+        }
       })
-      .catch(() => {
-        if (active)
-          setFailure("保存されたLabの状態を確認できません。Runnerの接続を確認してください。");
+      .catch((error) => {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 404) {
+          setRememberedID(null);
+          saveLocal(sessionKey, null);
+        } else setFailure("保存されたLabの状態を確認できません。Runnerの接続を確認してください。");
       });
     return () => {
       active = false;
@@ -70,19 +81,29 @@ export function LiveLessonView({ lesson }: { lesson: LearnerLesson }) {
       if (action === "prepare")
         value = await api.prepare(lesson.metadata.version, "vulnerable", lesson.metadata.id);
       else {
-        if (!session) throw new Error("Labを準備してください。");
         if (action === "start") {
+          if (!session) throw new Error("Labを準備してください。");
           if (!confirmed || !canStart(session)) throw new Error("起動の確認と安全検査が必要です。");
           value = await api.start(session.labSessionId);
-        } else if (action === "refresh") value = await api.status(session.labSessionId);
-        else if (action === "stop") value = await api.stop(session.labSessionId);
-        else value = await api.delete(session.labSessionId, "delete");
+        } else {
+          const id = session?.labSessionId ?? rememberedID;
+          if (!id) throw new Error("Labを準備してください。");
+          if (action === "refresh") value = await api.status(id);
+          else if (action === "stop") value = await api.stop(id);
+          else value = await api.delete(id, "delete");
+        }
       }
       if (value.labId !== lesson.spec.labs[0].labId) throw new Error("Labの対応が一致しません。");
       setSession(value.state === "deleted" ? null : value);
+      setRememberedID(value.state === "deleted" ? null : value.labSessionId);
       saveLocal(sessionKey, value.state === "deleted" ? null : value.labSessionId);
       setConfirmed(false);
     } catch (error) {
+      if (error instanceof ApiError && error.session?.labId === lesson.spec.labs[0].labId) {
+        setSession(error.session);
+        setRememberedID(error.session.labSessionId);
+        saveLocal(sessionKey, error.session.labSessionId);
+      }
       setFailure(error instanceof Error ? error.message : "Runnerへの接続を確認してください。");
     } finally {
       setBusy(false);
@@ -147,21 +168,21 @@ export function LiveLessonView({ lesson }: { lesson: LearnerLesson }) {
               <div className="act">
                 <button
                   className="btn primary"
-                  disabled={busy || !!session}
+                  disabled={busy || !!rememberedID}
                   onClick={() => perform("prepare")}
                 >
                   Prepare
                 </button>
                 <button
                   className="btn primary"
-                  disabled={busy || !canStart(session) || !confirmed}
+                  disabled={busy || !!failure || !canStart(session) || !confirmed}
                   onClick={() => perform("start")}
                 >
                   起動
                 </button>
                 <button
                   className="btn"
-                  disabled={busy || !session}
+                  disabled={busy || !rememberedID}
                   onClick={() => perform("refresh")}
                 >
                   状態を再取得
@@ -175,7 +196,7 @@ export function LiveLessonView({ lesson }: { lesson: LearnerLesson }) {
                 </button>
                 <button
                   className="btn danger"
-                  disabled={busy || !session}
+                  disabled={busy || !rememberedID}
                   onClick={() => perform("delete")}
                 >
                   削除
@@ -183,9 +204,20 @@ export function LiveLessonView({ lesson }: { lesson: LearnerLesson }) {
               </div>
             </div>
             <div className="r2">
-              <span>状態: {busy ? "処理中" : session ? stateLabels[session.state] : "未準備"}</span>
+              <span>
+                状態:{" "}
+                {busy
+                  ? "処理中"
+                  : failure
+                    ? "状態未確認"
+                    : session
+                      ? stateLabels[session.state]
+                      : "未準備"}
+              </span>
               {session?.failure && <span> {session.failure.message}</span>}
               {endpoint &&
+                !failure &&
+                !busy &&
                 session?.state === "running" &&
                 session.safetyChecked &&
                 !session.externalExposure && (

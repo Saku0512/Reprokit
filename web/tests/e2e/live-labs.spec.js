@@ -102,3 +102,39 @@ test("小画面でも対象製品Labの6段階と操作が画面内に収まる"
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true);
 });
+
+test("保存済みLabの状態取得に失敗しても同じIDで再取得できる", async ({ page }) => {
+  const id = "22222222-2222-4222-8222-222222222222";
+  await page.addInitScript((stored) => {
+    localStorage.setItem("reprokit:live:web-live/struts2-s2-045:session", JSON.stringify(stored));
+  }, id);
+  let requests = 0;
+  await page.route(`**/api/labs/${id}`, async (route) => {
+    requests++;
+    await route.fulfill({
+      status: requests === 1 ? 502 : 200,
+      contentType: "application/json",
+      body: JSON.stringify(
+        requests === 1
+          ? { failure: "temporary outage" }
+          : {
+              labSessionId: id,
+              labId: "reprokit/struts2-s2-045",
+              state: "prepared",
+              safetyChecked: true,
+              externalExposure: false,
+              endpoints: [{ service: "struts2", address: "127.0.0.1", port: 18180 }],
+              failure: null,
+            },
+      ),
+    });
+  });
+  await page.goto("/");
+  await page.locator(".live-lesson-card").first().click();
+  await expect(page.getByRole("alert")).toContainText("状態を確認できません");
+  await expect(page.getByText("状態: 状態未確認")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Prepare" })).toBeDisabled();
+  await page.getByRole("button", { name: "状態を再取得" }).click();
+  await expect(page.getByText("状態: 準備済み")).toBeVisible();
+  expect(requests).toBe(2);
+});
