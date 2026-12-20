@@ -127,10 +127,11 @@ export class StudyApi {
     if (!["vulnerable", "fixed"].includes(ref)) throw new Error("未定義のLab参照です。");
     return this.call<LabBinding>(`/api/study-sessions/${identifier(id, studyPattern)}/labs/${ref}`);
   }
-  prepare(version: string, ref: LabRef): Promise<LabSession> {
+  prepare(version: string, ref: LabRef, lessonId = LESSON_ID): Promise<LabSession> {
     if (!["vulnerable", "fixed"].includes(ref)) throw new Error("未定義のLab参照です。");
+    if (!/^[a-z0-9._-]+\/[a-z0-9._-]+$/.test(lessonId)) throw new Error("教材IDが不正です。");
     return this.call<LabSession>("/api/labs", "POST", {
-      lessonId: LESSON_ID,
+      lessonId,
       lessonVersion: version,
       labRef: ref,
     });

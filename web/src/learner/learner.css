@@ -1055,6 +1055,12 @@ html:has(.console-dialog[open]) {
   .lesson-layout > .lesson-outline {
     @apply hidden;
   }
+  .live-lesson-layout > .live-outline {
+    @apply block [grid-column:1] [grid-row:2];
+  }
+  .live-lesson-layout > .in {
+    @apply [grid-row:3];
+  }
   .lesson-phase h2 {
     @apply scroll-mt-4;
   }

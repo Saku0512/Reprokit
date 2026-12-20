@@ -65,10 +65,8 @@ function bootstrap(child) {
           value.administratorId,
           value.oidcEnabled,
         );
-        const practiceRunner = runnerConfig(value.origin, value.practiceToken);
-        if (!runner || !management || !practiceRunner)
-          throw new Error("missing Runner configuration");
-        finish(null, { runner, management, practiceRunner });
+        if (!runner || !management) throw new Error("missing Runner configuration");
+        finish(null, { runner, management });
       } catch {
         finish(new Error("Runnerの初期化応答が不正です。"));
       }

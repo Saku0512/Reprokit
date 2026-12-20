@@ -26,8 +26,9 @@ export interface SampleLesson {
 }
 
 export interface LearnerState {
-  view: "list" | "detail" | "notes" | "note";
+  view: "list" | "detail" | "live" | "notes" | "note";
   webLessonId?: string;
+  liveLessonId?: string;
   cat: string;
   p: number;
   progress: Record<string, number>;

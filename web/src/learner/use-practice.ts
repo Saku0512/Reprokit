@@ -11,8 +11,7 @@ interface Result {
   checkedAt: number;
 }
 interface Session {
-  mode: "docker" | "preview";
-  port?: number;
+  mode: "preview";
   state: "ready" | "running" | "stopped";
   labId: string;
   version: string;
@@ -23,13 +22,7 @@ interface Session {
 }
 
 function validSession(s: Session, lesson: WebLesson) {
-  if (s.mode !== "docker" && s.mode !== "preview") return false;
-  if (
-    s.mode === "docker" &&
-    s.state === "running" &&
-    (!s.port || !Number.isInteger(s.port) || s.port < 1024 || s.port > 65535)
-  )
-    return false;
+  if (s.mode !== "preview") return false;
   if (s.labId !== lesson.lab.labId || s.version !== lesson.metadata.version) return false;
   if (s.state === "ready") return s.generation === null && s.observe === null && s.verify === null;
   if (!["running", "stopped"].includes(s.state) || !s.generation || !s.expiresAt) return false;
@@ -120,7 +113,7 @@ export function usePractice(lesson: WebLesson) {
           404: "演習用のAPIが見つかりません。Reprokitを最新版で再起動し、ページを再読み込みしてください。",
           409: "別タブでの操作や停止により演習環境が変わりました。状態を再取得してください。",
           429: "このPCで起動できる演習は5件までです。使い終わった環境をDESTROYで削除してください。",
-          502: "Dockerの演習環境から応答を確認できません。Docker EngineとComposeの稼働状況、初回はイメージを取得できる接続も確認してください。",
+          502: "演習用のWebサーバーから応答を確認できません。Reprokitの稼働状況を確認してください。",
         };
         setFailure(
           messages[status] ??

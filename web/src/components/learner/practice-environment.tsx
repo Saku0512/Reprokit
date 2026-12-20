@@ -30,7 +30,6 @@ export function PracticeEnvironment({ connection }: { connection: PracticeConnec
     dialog.current?.showModal();
   }
   const running = session?.state === "running";
-  const docker = session?.mode === "docker";
   async function confirm() {
     dialog.current?.close();
     const result = await send(action);
@@ -39,7 +38,7 @@ export function PracticeEnvironment({ connection }: { connection: PracticeConnec
   return (
     <div className="tm practice-environment">
       <div className="r1">
-        <b>演習環境{session && (docker ? "　Docker" : "　プレビュー")}</b>
+        <b>演習環境{session && "　プレビュー"}</b>
         {session && (
           <div className="act">
             {running ? (
@@ -71,17 +70,10 @@ export function PracticeEnvironment({ connection }: { connection: PracticeConnec
               : (session?.state.toUpperCase() ?? "接続確認中…")}
         </span>
         {failure && <Retry connection={connection} />}
-        {running && docker && (
-          <span>
-            教材の配信元　<code>127.0.0.1:{session.port}</code>
-          </span>
-        )}
         {session && !running && (
           <span>
             {session.state === "ready"
-              ? docker
-                ? "DEPLOYで、このPCのDockerに教材専用のWebサーバーを起動します。"
-                : "Web単体のプレビューです。Dockerを使うには統合版のReprokitを起動してください。"
+              ? "架空の記録を使う模擬演習です。対象製品Labは教材一覧から選べます。"
               : "演習環境を停止しました。DEPLOYで再開できます。"}
           </span>
         )}
@@ -105,9 +97,7 @@ export function PracticeEnvironment({ connection }: { connection: PracticeConnec
       </div>
       {session && (
         <p className="case-meta">
-          {docker
-            ? "教材用の配備記録をコンテナから取得します。対象製品の実機は使いません。"
-            : "プレビューでは架空の配備記録をローカルのWebサーバーで計算します。"}
+          プレビューでは架空の配備記録をローカルのWebサーバーで計算します。
           送信するのは選択した設定だけです。機密情報は入力しないでください。
         </p>
       )}
@@ -118,9 +108,7 @@ export function PracticeEnvironment({ connection }: { connection: PracticeConnec
         {action === "start" ? (
           <>
             <p>
-              {docker
-                ? "教材の記録を配信するApache HTTP Serverと、このPCからのみ接続できるプロキシをDockerで起動します。初回はイメージの取得に時間がかかることがあります。"
-                : "このPCのWebサーバーで、架空の配備記録を使う演習を開始します。Dockerは起動しません。"}
+              このPCのWebサーバーで、架空の配備記録を使う演習を開始します。
               演習環境と検証結果は最初の起動から最大60分間保持します。
             </p>
             <label>
@@ -129,14 +117,12 @@ export function PracticeEnvironment({ connection }: { connection: PracticeConnec
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />{" "}
-              {docker ? "このPCで演習用コンテナを起動します" : "このPC内の演習環境を使います"}
+              このPC内の演習環境を使います
             </label>
           </>
         ) : (
           <p>
-            {docker
-              ? "この教材のコンテナと検証結果を削除します。"
-              : "この教材のサーバー上の設定と検証結果を削除します。"}
+            この教材のサーバー上の設定と検証結果を削除します。
             ブラウザに保存した観察メモ、回答、進捗は残ります。
           </p>
         )}
@@ -189,7 +175,7 @@ function PracticeTab({
           </p>
         ) : (
           <div className="card">
-            <h3>{session.mode === "docker" ? "Docker 演習環境" : "ローカル演習環境"}</h3>
+            <h3>ローカル演習環境</h3>
             <ol className="step">
               {instructions.map((item) => (
                 <li key={item.id}>{item.instruction}</li>

@@ -9,7 +9,28 @@ const sample = await readFile(new URL("../../../docs/ui/ui_sample.html", import.
 const webCards = (await learnerLessons())
   .map(
     ({ metadata, spec }) =>
-      `<button class="lcard web-lesson-card"><span><small>${spec.case.product}</small><b>${metadata.title}</b><span class="pill">ブラウザ演習</span><small>　${spec.durationMinutes}分</small></span><div class="ring" style="background:conic-gradient(var(--teal) 0deg,var(--line) 0)"><div><span>0<em>/ 6</em></span></div></div></button>`,
+      `<button class="lcard web-lesson-card"><span><small>${spec.case.product}</small><b>${metadata.title}</b><span class="pill">模擬演習</span><small>　${spec.durationMinutes}分</small></span><div class="ring" style="background:conic-gradient(var(--teal) 0deg,var(--line) 0)"><div><span>0<em>/ 6</em></span></div></div></button>`,
+  )
+  .join("");
+
+const liveCards = (
+  await Promise.all(
+    [
+      "struts2-s2-045",
+      "log4j-cve-2021-44228",
+      "nextjs-cve-2025-29927",
+      "spring-cve-2022-22965",
+      "spring-cve-2022-22947",
+    ].map(async (slug) =>
+      JSON.parse(
+        await readFile(new URL("../../../lessons/live-" + slug + ".json", import.meta.url)),
+      ),
+    ),
+  )
+)
+  .map(
+    ({ metadata, spec }) =>
+      `<button class="lcard live-lesson-card"><span><small>${spec.case.product} · ${spec.evidence.cves.join(" / ")}</small><b>${metadata.title}</b><span class="pill green">対象製品Lab</span><small>　${spec.durationMinutes}分</small></span><div class="ring" style="background:conic-gradient(var(--teal) 0deg,var(--line) 0)"><div><span>0<em>/ 6</em></span></div></div></button>`,
   )
   .join("");
 
@@ -72,7 +93,16 @@ for (const width of [1440, 390]) {
         contentType: "text/html",
         // 章数と削除済みのヘッダー文言を現行仕様へ合わせ、残りのレイアウトを比較する。
         body: sample
-          .replace('["all", "すべて", L.length],', '["all", "すべて", 7], ["web", "Web事例", 5],')
+          .replace(
+            '["all", "すべて", L.length],',
+            '["all", "すべて", 12], ["live", "対象製品Lab", 5], ["web", "模擬教材", 5],',
+          )
+          .replace(
+            '<div class="grid">${items',
+            '<div class="grid">${(S.cat === "all" || S.cat === "live") ? ' +
+              JSON.stringify(liveCards) +
+              ' : ""}${items',
+          )
           .replace(
             '.join("")}</div></section></div>',
             '.join("")}' + webCards + "</div></section></div>",
@@ -112,7 +142,7 @@ test("教材の操作、Runnerでの起動・停止・削除、完了表示", as
   await page.getByRole("button", { name: "パストラバーサル 1", exact: true }).click();
   await expect(page.locator(".lcard")).toHaveCount(1);
   await expect(page.locator(".lcard")).toBeDisabled();
-  await page.getByRole("button", { name: "すべて 7", exact: true }).click();
+  await page.getByRole("button", { name: "すべて 12", exact: true }).click();
   await page.locator('[data-a="open"]').first().click();
   await startLesson(page);
   await expect(page.locator("#phase-0 .note")).toContainText("有効な認証情報を用意していません");
@@ -236,7 +266,7 @@ test("教材の操作、Runnerでの起動・停止・削除、完了表示", as
   await page.getByRole("button", { name: "削除する", exact: true }).click();
   await expect(page.locator(".st")).toHaveText("READY");
   await page.locator('[data-a="home"]').first().click();
-  await expect(page.locator(".lcard").first()).toContainText("Completed");
+  await expect(page.locator('[data-a="open"]').first()).toContainText("Completed");
   expect(
     fixture.calls.filter((call) => call.path === "/api/labs" && call.method === "POST"),
   ).toEqual([

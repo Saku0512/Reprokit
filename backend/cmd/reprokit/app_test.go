@@ -122,7 +122,7 @@ func TestRealCoreWiringDefersPreparationAndRestoresAfterRestart(t *testing.T) {
 	requestJSON(t, origin, "", http.MethodGet, "/api/lessons", nil, 401, nil)
 	var catalog []map[string]any
 	requestJSON(t, origin, token, http.MethodGet, "/api/lessons", nil, 200, &catalog)
-	if len(catalog) != 1 || catalog[0]["id"] != lessonID || fetches.Load() != 0 || provider.inspections.Load() != 0 {
+	if len(catalog) != 6 || fetches.Load() != 0 || provider.inspections.Load() != 0 {
 		t.Fatal("startup or lesson read touched Lab execution")
 	}
 	requestJSON(t, origin, token, http.MethodPost, "/api/labs", map[string]any{"lessonId": lessonID, "lessonVersion": lessonVersion, "labRef": "vulnerable", "command": "id"}, 400, nil)

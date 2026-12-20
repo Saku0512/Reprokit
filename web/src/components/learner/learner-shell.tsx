@@ -7,6 +7,8 @@ import { ConsoleDialog, LearnerHeader, LearnerMenuDialog } from "./learner-chrom
 import { LabModal } from "./lab-modal.tsx";
 import { LessonDetail } from "./lesson-views.tsx";
 import { NoteEditor, NoteLibrary } from "../../learner/learning-notes.tsx";
+import { LiveLessonView } from "./live-lesson-view.tsx";
+import { liveLessons } from "../../learner/live-lessons.ts";
 
 interface LearnerShellProps {
   state: LearnerState;
@@ -75,6 +77,12 @@ export function LearnerShell({
         />
         <div id="view" ref={viewRef} style={{ minHeight: 0, overflow: "hidden" }}>
           {state.view === "list" && <LessonList state={state} />}
+          {state.view === "live" && (
+            <LiveLessonView
+              key={state.liveLessonId}
+              lesson={liveLessons.find(({ metadata }) => metadata.id === state.liveLessonId)!}
+            />
+          )}
           {state.view === "detail" ? (
             <LessonDetail
               key={state.webLessonId ?? "fb"}

@@ -26,6 +26,28 @@ const webCases = {
   "nextjs-authorization": "CVE-2025-29927",
 };
 
+const liveLabs = {
+  "struts2-s2-045": "CVE-2017-5638",
+  "log4j-cve-2021-44228": "CVE-2021-44228",
+  "nextjs-cve-2025-29927": "CVE-2025-29927",
+  "spring-cve-2022-22965": "CVE-2022-22965",
+  "spring-cve-2022-22947": "CVE-2022-22947",
+};
+
+for (const [slug, cve] of Object.entries(liveLabs)) {
+  test(cve + " の対象製品教材は承認済みLabだけを参照する", () => {
+    const lesson = JSON.parse(fs.readFileSync(path.join(__dirname, "live-" + slug + ".json")));
+    assert.deepEqual(validateLesson(lesson), []);
+    assert.equal(lesson.metadata.id, "web-live/" + slug);
+    assert.deepEqual(lesson.spec.evidence.cves, [cve]);
+    assert.deepEqual(lesson.spec.labs, [
+      { ref: "vulnerable", labId: "reprokit/" + slug, purpose: "reproduce" },
+    ]);
+    assert.equal(lesson.spec.steps.length, 6);
+    assert.equal(lesson.spec.comparison.fixedLabRef, undefined);
+  });
+}
+
 for (const [name, cve] of Object.entries(webCases)) {
   test(cve + " の教材は演習と評価基準を含み、指定されたブラウザ演習だけを参照する", () => {
     const lesson = JSON.parse(

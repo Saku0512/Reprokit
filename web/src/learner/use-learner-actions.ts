@@ -3,6 +3,7 @@ import type { LabRef } from "../shared/types.ts";
 import type { LearnerState } from "./lesson-data.ts";
 import { phasesFor, progressFor } from "./lesson-data.ts";
 import { webLessons } from "./web-lessons.ts";
+import { liveLessons } from "./live-lessons.ts";
 import { saveLocal } from "../shared/storage.ts";
 
 interface UseLearnerActionsOptions {
@@ -57,7 +58,11 @@ export function createLearnerActionHandler({
     const { a, v, i } = target.dataset;
     switch (a) {
       case "home":
-        update({ view: "list", webLessonId: undefined, p: -1 });
+        update({ view: "list", webLessonId: undefined, liveLessonId: undefined, p: -1 });
+        break;
+      case "live-lesson":
+        if (liveLessons.some(({ metadata }) => metadata.id === v))
+          update({ view: "live", liveLessonId: v, webLessonId: undefined, p: -1 });
         break;
       case "web-lesson":
         if (webLessons.some(({ metadata }) => metadata.id === v))
