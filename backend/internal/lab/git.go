@@ -78,8 +78,9 @@ func (buffer *limitedBuffer) Write(contents []byte) (int, error) {
 }
 
 type execGitBackend struct {
-	runner      commandRunner
-	environment []string
+	runner          commandRunner
+	environment     []string
+	localRepository string
 }
 
 func newGitBackend(config network.Config) (gitBackend, error) {
@@ -111,10 +112,16 @@ func (backend execGitBackend) Fetch(ctx context.Context, source Source) (gitSnap
 	if _, err := backend.runner.Run(ctx, repositoryPath, maxGitMetadataBytes, backend.environment, "remote", "add", "origin", source.URL); err != nil {
 		return nil, err
 	}
+	remote := "origin"
+	protocol := "protocol.file.allow=never"
+	if source.URL == "https://github.com/Saku0512/Reprokit.git" && backend.localRepository != "" {
+		remote = backend.localRepository
+		protocol = "protocol.file.allow=always"
+	}
 	if _, err := backend.runner.Run(ctx, repositoryPath, maxGitMetadataBytes, backend.environment,
-		"-c", "protocol.file.allow=never",
+		"-c", protocol,
 		"-c", "http.followRedirects=false",
-		"fetch", "--depth=1", "--no-tags", "origin", source.Revision,
+		"fetch", "--depth=1", "--no-tags", remote, source.Revision,
 	); err != nil {
 		return nil, network.NewConnectionError("固定Gitリビジョンの取得", network.HostFromURL(source.URL), "プロキシ設定、社内DNS、またはGit接続許可を確認してください", err)
 	}

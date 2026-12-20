@@ -1,12 +1,14 @@
 import type { MouseEvent, RefObject } from "react";
-import type { LearningNote, NoteAnswerID } from "../../learner/learning-note.ts";
+import type { NoteAnswerID } from "../../learner/learning-note.ts";
 import type { LearnerState } from "../../learner/lesson-data.ts";
 import { LessonList } from "./lesson-catalog.tsx";
+import type { NotebookEntry } from "../../learner/learning-notes.tsx";
 import { ConsoleDialog, LearnerHeader, LearnerMenuDialog } from "./learner-chrome.tsx";
 import { LabModal } from "./lab-modal.tsx";
 import { LessonDetail } from "./lesson-views.tsx";
 import { NoteEditor, NoteLibrary } from "../../learner/learning-notes.tsx";
-import { L } from "../../learner/lesson-data.ts";
+import { LiveLessonView } from "./live-lesson-view.tsx";
+import { liveLessons } from "../../learner/live-lessons.ts";
 
 interface LearnerShellProps {
   state: LearnerState;
@@ -24,19 +26,16 @@ interface LearnerShellProps {
   onDarkToggle: () => void;
   onPhaseChange: (phase: number) => void;
   onStateChange: (patch: Partial<LearnerState>) => void;
-  note: LearningNote;
-  noteStatus: string;
-  noteFailure: string;
+  activeNote: NotebookEntry;
+  entries: NotebookEntry[];
   onNoteAnswer: (id: NoteAnswerID, answer: string) => void;
   onNoteStep: (step: number) => void;
   onNoteSave: () => void;
   onNoteRetry: () => void;
-  onNoteEdit: () => void;
-  onNoteRead: () => void;
+  onNoteEdit: (webLessonId?: string) => void;
+  onNoteRead: (webLessonId?: string) => void;
   onNoteBack: () => void;
 }
-
-const sampleLesson = L.find((lesson) => lesson.id === "fb")!;
 
 export function LearnerShell({
   state,
@@ -54,9 +53,8 @@ export function LearnerShell({
   onDarkToggle,
   onPhaseChange,
   onStateChange,
-  note,
-  noteStatus,
-  noteFailure,
+  activeNote,
+  entries,
   onNoteAnswer,
   onNoteStep,
   onNoteSave,
@@ -68,7 +66,7 @@ export function LearnerShell({
   return (
     <div onClick={onAction}>
       <div
-        className={`app ${state.view === "detail" ? "learning" : state.view === "notes" || state.view === "note" ? "notes" : ""}`}
+        className={`app ${state.view === "detail" ? "learning" : state.view === "list" ? "" : "notes"}`}
       >
         <LearnerHeader
           state={state}
@@ -78,25 +76,31 @@ export function LearnerShell({
           onDarkToggle={onDarkToggle}
         />
         <div id="view" ref={viewRef} style={{ minHeight: 0, overflow: "hidden" }}>
-          {state.view === "list" ? <LessonList state={state} /> : null}
+          {state.view === "list" && <LessonList state={state} />}
+          {state.view === "live" && (
+            <LiveLessonView
+              key={state.liveLessonId}
+              lesson={liveLessons.find(({ metadata }) => metadata.id === state.liveLessonId)!}
+            />
+          )}
           {state.view === "detail" ? (
-            <LessonDetail state={state} onPhaseChange={onPhaseChange} />
+            <LessonDetail
+              key={state.webLessonId ?? "fb"}
+              state={state}
+              onPhaseChange={onPhaseChange}
+            />
           ) : null}
           {state.view === "notes" ? (
             <NoteLibrary
-              lesson={sampleLesson}
-              note={note}
-              failure={noteFailure}
+              entries={entries}
+              active={activeNote}
               onEdit={onNoteEdit}
               onRead={onNoteRead}
             />
           ) : null}
           {state.view === "note" ? (
             <NoteEditor
-              lesson={sampleLesson}
-              note={note}
-              status={noteStatus}
-              failure={noteFailure}
+              {...activeNote}
               onAnswer={onNoteAnswer}
               onStep={onNoteStep}
               onSave={onNoteSave}

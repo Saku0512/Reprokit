@@ -122,7 +122,7 @@ func TestRealCoreWiringDefersPreparationAndRestoresAfterRestart(t *testing.T) {
 	requestJSON(t, origin, "", http.MethodGet, "/api/lessons", nil, 401, nil)
 	var catalog []map[string]any
 	requestJSON(t, origin, token, http.MethodGet, "/api/lessons", nil, 200, &catalog)
-	if len(catalog) != 1 || catalog[0]["id"] != lessonID || fetches.Load() != 0 || provider.inspections.Load() != 0 {
+	if len(catalog) != 6 || fetches.Load() != 0 || provider.inspections.Load() != 0 {
 		t.Fatal("startup or lesson read touched Lab execution")
 	}
 	requestJSON(t, origin, token, http.MethodPost, "/api/labs", map[string]any{"lessonId": lessonID, "lessonVersion": lessonVersion, "labRef": "vulnerable", "command": "id"}, 400, nil)
@@ -133,6 +133,11 @@ func TestRealCoreWiringDefersPreparationAndRestoresAfterRestart(t *testing.T) {
 	requestJSON(t, origin, token, http.MethodPost, "/api/labs", map[string]any{"lessonId": lessonID, "lessonVersion": lessonVersion, "labRef": "vulnerable"}, 200, &session)
 	if fetches.Load() != 1 || provider.starts.Load() != 0 || provider.inspections.Load() != 0 || session.State != runtime.Prepared || len(session.Endpoints) != 2 {
 		t.Fatal("Prepare did not preserve the real Core safety boundary")
+	}
+	var comparison runtime.Session
+	requestJSON(t, origin, token, http.MethodPost, "/api/labs", map[string]any{"lessonId": lessonID, "lessonVersion": lessonVersion, "labRef": "fixed"}, 200, &comparison)
+	if comparison.LabID != session.LabID || comparison.ID == session.ID || fetches.Load() != 1 || provider.starts.Load() != 0 {
+		t.Fatal("reviewed comparison reference did not reuse the resolved Lab")
 	}
 	requestJSON(t, origin, token, http.MethodPost, "/api/labs/"+session.ID+"/start", map[string]bool{"confirmed": false}, 400, nil)
 	if provider.starts.Load() != 0 {
@@ -160,6 +165,39 @@ func TestRealCoreWiringDefersPreparationAndRestoresAfterRestart(t *testing.T) {
 	requestJSON(t, newOrigin, newToken, http.MethodDelete, "/api/labs/"+session.ID+"?volumePolicy=retain", nil, 200, &session)
 	if session.State != runtime.Deleted || provider.deletes.Load() != 1 {
 		t.Fatal("Delete did not reach the provider")
+	}
+}
+
+func TestReviewedWebLessonsUseSharedRunnerLifecycle(t *testing.T) {
+	provider := &harmlessProvider{}
+	app, err := newApplication(context.Background(), configuration{repository: repositoryFixture(t), state: filepath.Join(t.TempDir(), "state")}, provider, harmlessSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	origin := serveApplication(t, app)
+	var summaries []struct {
+		ID string `json:"id"`
+	}
+	requestJSON(t, origin, app.server.SessionToken, http.MethodGet, "/api/lessons", nil, 200, &summaries)
+	for _, slug := range []string{"struts2-s2-045", "log4j-cve-2021-44228", "nextjs-cve-2025-29927", "spring-cve-2022-22965", "spring-cve-2022-22947"} {
+		id := "web-live/" + slug
+		found := false
+		for _, summary := range summaries {
+			if summary.ID == id {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("reviewed Lesson is missing: %s", id)
+		}
+		var session runtime.Session
+		requestJSON(t, origin, app.server.SessionToken, http.MethodPost, "/api/labs", map[string]any{"lessonId": id, "lessonVersion": "1.0.0", "labRef": "vulnerable"}, 200, &session)
+		if session.LabID != "reprokit/"+slug || session.State != runtime.Prepared || !session.SafetyChecked || session.ExternalExpose {
+			t.Fatalf("unsafe or incorrect Prepare result for %s: %#v", id, session)
+		}
+	}
+	if provider.starts.Load() != 0 {
+		t.Fatal("Prepare started a container")
 	}
 }
 

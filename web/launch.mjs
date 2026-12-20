@@ -106,7 +106,7 @@ export async function launch({
       if (child && child.exitCode === null && child.signalCode === null) {
         const exited = once(child, "exit");
         child.kill("SIGTERM");
-        const kill = setTimeout(() => child.kill("SIGKILL"), 6000);
+        const kill = setTimeout(() => child.kill("SIGKILL"), 32000);
         try {
           await exited;
         } finally {

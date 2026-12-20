@@ -309,3 +309,81 @@ test("転送先のリダイレクトをたどらず、失敗を表示できる",
   });
   assert.equal(response.status, 502);
 });
+
+test("ローカル演習は固定した教材と選択番号だけを扱い、教材・ブラウザ・再起動ごとに記録を分離する", async (t) => {
+  const origin = await start(
+    createWebServer({ runner: runnerConfig("http://127.0.0.1:9", token) }),
+    t,
+  );
+  const path = "/practice/browser/struts-rollout";
+  const headers = {
+    "X-Reprokit-Practice": "1",
+    Origin: origin,
+    "Content-Type": "application/json",
+  };
+  let cookie = "";
+  const read = (route = path, owner = cookie) =>
+    fetch(origin + route, { headers: { ...headers, Cookie: owner } });
+  const write = (action, body, extra = {}) =>
+    fetch(origin + path + "/" + action, {
+      method: "POST",
+      headers: { ...headers, Cookie: cookie, ...extra },
+      body: JSON.stringify(body),
+    });
+  const empty = { version: "1.0.0", generation: null };
+  assert.equal((await (await read()).json()).state, "ready");
+  assert.equal((await read("/practice/browser/other")).status, 404);
+  assert.equal((await read(path + "/start")).status, 405);
+  assert.equal((await write("start", empty, { Origin: "https://example.invalid" })).status, 403);
+  assert.equal((await write("start", empty, { "X-Reprokit-Practice": "" })).status, 403);
+  assert.equal((await write("start", { ...empty, version: "2.0.0" })).status, 400);
+  assert.equal((await write("start", { ...empty, command: "ignored" })).status, 400);
+  assert.equal((await write("start", { ...empty, extra: "x".repeat(1200) })).status, 413);
+  assert.equal((await write("observe", { ...empty, settings: [0, 0, 0] })).status, 409);
+  const response = await write("start", empty);
+  assert.equal(response.status, 200);
+  const issued = response.headers.get("set-cookie");
+  assert.match(issued, /HttpOnly; SameSite=Strict; Path=\/practice\/browser\/struts-rollout;/);
+  cookie = issued.split(";")[0];
+  const session = await response.json();
+  const identity = { ...empty, generation: session.generation };
+  assert.equal(session.state, "running");
+  assert.equal((await write("start", empty)).status, 409);
+  assert.equal((await (await read(path, "")).json()).state, "ready");
+  assert.equal(
+    (await (await read("/practice/browser/nextjs-authorization")).json()).state,
+    "ready",
+  );
+  for (const settings of [[0, 0], [0, -1, 0], ["0", 0, 0], [99, 1, 1], null]) {
+    assert.equal((await write("observe", { ...identity, settings })).status, 400);
+  }
+  const change = await write("observe", { ...identity, settings: [1, 1, 0] });
+  assert.deepEqual(
+    (await change.json()).observe.checks.map((row) => row.value),
+    ["2.5.10.1", "2.5.10", "受付可能"],
+  );
+  const comparison = await (await write("verify", { ...identity, settings: [1, 2, 0] })).json();
+  assert.ok(comparison.verify.checks.every((row) => row.ok));
+  assert.notDeepEqual(comparison.verify.settings, comparison.observe.settings);
+  const stopped = await (await write("stop", identity)).json();
+  assert.equal(stopped.state, "stopped");
+  assert.equal((await write("verify", { ...identity, settings: [1, 2, 0] })).status, 409);
+  const resumed = await (await write("start", { ...empty, generation: stopped.generation })).json();
+  assert.deepEqual(resumed.observe, comparison.observe);
+  assert.notEqual(resumed.generation, session.generation);
+  assert.equal((await write("destroy", identity)).status, 409);
+  const deleted = await write("destroy", { ...empty, generation: resumed.generation });
+  assert.match(deleted.headers.get("set-cookie"), /Max-Age=0/);
+  assert.equal((await (await read()).json()).state, "ready");
+  const again = await write("start", empty);
+  cookie = again.headers.get("set-cookie").split(";")[0];
+  const fresh = await again.json();
+  assert.equal(fresh.observe, null);
+  assert.equal(fresh.verify, null);
+  t.mock.method(Date, "now", () => fresh.expiresAt);
+  assert.equal((await (await read()).json()).state, "ready");
+  assert.equal((await write("stop", { ...empty, generation: fresh.generation })).status, 409);
+  const tab = await (await fetch(origin + "/practice-view")).text();
+  assert.match(tab, /name="reprokit-session" content=""/);
+  assert.ok(!tab.includes(token));
+});

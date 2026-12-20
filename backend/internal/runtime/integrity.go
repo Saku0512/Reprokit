@@ -20,6 +20,7 @@ var (
 	pathPattern        = regexp.MustCompile(`^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$`)
 	imagePattern       = regexp.MustCompile(`^(.+)@(sha256:[0-9a-f]{64})$`)
 	serviceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
+	labIDPattern       = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$`)
 )
 
 type lockDocument struct {
@@ -69,7 +70,7 @@ type Artifact struct {
 }
 
 func createLock(lab PreparedLab, normalized []byte) ([]byte, error) {
-	if !shaPattern.MatchString(lab.Artifact.RegistryRevision) || !validRelativePath(lab.Artifact.ManifestPath) || !validRelativePath(lab.Artifact.RuntimeFile) || len(lab.Artifact.Manifest) == 0 || lab.Artifact.SourceURL != "https://github.com/Saku0512/vulhub.git" || lab.Artifact.SourceSubdirectory != "filebrowser/CVE-2026-54088" || lab.Artifact.Platform != "linux/amd64" {
+	if !labIDPattern.MatchString(lab.LabID) || !shaPattern.MatchString(lab.Artifact.RegistryRevision) || !validRelativePath(lab.Artifact.ManifestPath) || !validRelativePath(lab.Artifact.RuntimeFile) || len(lab.Artifact.Manifest) == 0 || !reviewedSource(lab.Artifact.SourceURL) || !validRelativePath(lab.Artifact.SourceSubdirectory) || (lab.Artifact.Platform != "linux/amd64" && lab.Artifact.Platform != "linux/arm64") {
 		return nil, errors.New("fixed Lab artifact is incomplete")
 	}
 	if err := lab.Guardrails.Validate(); err != nil {
@@ -103,7 +104,7 @@ func createLock(lab PreparedLab, normalized []byte) ([]byte, error) {
 }
 
 func verifyArtifact(session Session) ([]byte, error) {
-	if session.LabID != "vulhub/filebrowser-cve-2026-54088" || !shaPattern.MatchString(session.SourceRevision) || !shaPattern.MatchString(session.RegistryRevision) || session.SourceURL != "https://github.com/Saku0512/vulhub.git" || session.SourceSubdirectory != "filebrowser/CVE-2026-54088" || session.Platform != "linux/amd64" {
+	if !labIDPattern.MatchString(session.LabID) || !shaPattern.MatchString(session.SourceRevision) || !shaPattern.MatchString(session.RegistryRevision) || !reviewedSource(session.SourceURL) || !validRelativePath(session.SourceSubdirectory) || (session.Platform != "linux/amd64" && session.Platform != "linux/arm64") {
 		return nil, errors.New("stored Lab identity is invalid")
 	}
 	if len(session.Manifest) == 0 || !validRelativePath(session.ManifestPath) || !validRelativePath(session.RuntimeFile) {
@@ -132,6 +133,10 @@ func verifyArtifact(session Session) ([]byte, error) {
 		return nil, errors.New("stored lockfile source files do not match the Lab artifact")
 	}
 	return inspection.Normalized, nil
+}
+
+func reviewedSource(url string) bool {
+	return url == "https://github.com/Saku0512/vulhub.git" || url == "https://github.com/vulhub/vulhub.git" || url == "https://github.com/Saku0512/Reprokit.git"
 }
 
 func decodeLock(contents []byte) (lockDocument, error) {

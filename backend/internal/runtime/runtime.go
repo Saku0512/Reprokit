@@ -174,9 +174,13 @@ func NewManager(store Store, provider Provider) (*Manager, error) {
 
 // Prepare は安全性検査済みの固定Labを登録するだけで、コンテナを起動しない。
 func (manager *Manager) Prepare(ctx context.Context, lab PreparedLab) (Session, error) {
-	if lab.LabID != "vulhub/filebrowser-cve-2026-54088" || !shaPattern.MatchString(lab.SourceRevision) {
-		return Session{}, errors.New("only the fixed File Browser Lab revision may be prepared")
+	if !labIDPattern.MatchString(lab.LabID) || !shaPattern.MatchString(lab.SourceRevision) {
+		return Session{}, errors.New("a reviewed Lab ID and fixed source revision are required")
 	}
+	return manager.prepare(ctx, lab)
+}
+
+func (manager *Manager) prepare(ctx context.Context, lab PreparedLab) (Session, error) {
 	inspection, err := security.InspectComposeWithGuardrails(lab.Compose, lab.Guardrails)
 	if err != nil {
 		return Session{}, fmt.Errorf("inspect Compose: %w", err)

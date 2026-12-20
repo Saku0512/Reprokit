@@ -1,0 +1,136 @@
+{
+  "apiVersion": "reprokit.dev/v1alpha1",
+  "kind": "Lesson",
+  "metadata": {
+    "id": "web/log4j-packaging",
+    "version": "1.0.0",
+    "title": "依存関係を更新しても配布物に古い実装が残る"
+  },
+  "spec": {
+    "audience": "ライブラリの更新とビルドを担当するWeb開発者",
+    "prerequisites": [
+      "ライブラリと、それを利用するアプリの関係を知っている",
+      "JavaのJARがプログラムをまとめた配布物だと分かる"
+    ],
+    "durationMinutes": 20,
+    "objectives": [
+      "Log4jのAPIと実装の役割を区別する",
+      "複数の配布物に含まれる部品を個別に照合する",
+      "最初の勧告と追加の勧告を別々に判断する"
+    ],
+    "case": {
+      "product": "Apache Log4j 2（Log4Shell）",
+      "affectedVersions": "Java 8向けのlog4j-core 2.14.1を例にします。CVE-2021-44228の初回修正と、後続のCVE-2021-45046の対応を分けて扱います。",
+      "background": "多くのJava製品に組み込まれていたApache Log4j 2の問題です。米国のサイバー安全審査委員会は、長期にわたって対応が必要になると報告しました。\n\n架空の通販サービスでは、注文を受け付けるAPIと夜間の集計ジョブを別々のファイルで配布しています。共有ライブラリの更新後、担当者から「注文APIのビルドは成功した」と報告がありました。集計ジョブを含めて確認しましょう。"
+    },
+    "evidence": {
+      "cves": ["CVE-2021-44228"],
+      "references": [
+        {
+          "type": "cve-record",
+          "title": "CVE-2021-44228",
+          "url": "https://www.cve.org/CVERecord?id=CVE-2021-44228"
+        },
+        {
+          "type": "vendor-advisory",
+          "title": "Apache / Log4jのセキュリティ情報",
+          "url": "https://logging.apache.org/security.html"
+        },
+        {
+          "type": "other",
+          "title": "米国CSRB / Log4j調査報告（PDF）",
+          "url": "https://www.cisa.gov/sites/default/files/2023-02/CSRB-Report-on-Log4j-PublicReport-July-11-2022-508-Compliant.pdf"
+        }
+      ]
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/Saku0512/Reprokit/blob/main/LICENSE",
+      "attribution": "教材本文と架空の演習はReprokitのオリジナル（Copyright (c) 2026 JPHACKS）。原典の権利は各発行者に帰属します。"
+    },
+    "labs": [
+      {
+        "ref": "vulnerable",
+        "labId": "browser/log4j-packaging",
+        "purpose": "reproduce"
+      },
+      {
+        "ref": "fixed",
+        "labId": "browser/log4j-packaging",
+        "purpose": "compare-fix"
+      }
+    ],
+    "steps": [
+      {
+        "id": "predict",
+        "title": "部品と配布先を予想する",
+        "instruction": "注文APIが更新されたときに、昨日配った集計ジョブの中身は変わるでしょうか。理由を考えます。",
+        "expectedResult": "共有する設定と、作成済みの配布物に含まれる部品を区別できます。",
+        "observation": "調査する単位を何にすると見落としが減りますか。",
+        "hints": ["2つの成果物の作成時刻を考えます。"]
+      },
+      {
+        "id": "observe",
+        "title": "APIとCoreの違いを観察する",
+        "labRef": "vulnerable",
+        "instruction": "更新対象をlog4j-apiのみ、更新後を2.16.0、再構築先を両方にして検証します。",
+        "expectedResult": "両方のCoreは2.14.1のままです。",
+        "observation": "選んだ版と、検証表が示す部品名に注目してください。",
+        "hints": ["APIは呼び出し口、Coreは処理を行う実装です。"]
+      },
+      {
+        "id": "compare",
+        "title": "初回修正の範囲を確かめる",
+        "labRef": "vulnerable",
+        "instruction": "Coreを含む一式で2.15.0を選び、注文APIだけを再構築します。その後、集計ジョブにも同じ変更を適用します。",
+        "expectedResult": "両方を再構築するとCoreはどちらも2.15.0になります。追加修正は0件です。",
+        "observation": "どの判定が初回の問題を、どの判定が後続の問題を扱っていますか。",
+        "hints": ["最初の2行と追加修正の行を分けて読みます。"]
+      },
+      {
+        "id": "verify",
+        "title": "後続の勧告も反映する",
+        "labRef": "fixed",
+        "instruction": "2種類の配布物が初回と追加の両方の条件を満たすように設定し、検証します。",
+        "expectedResult": "両方のCoreが2.16.0になり、追加修正が2件になります。",
+        "observation": "次の勧告を受けたとき、何が分かれば照合をやり直せますか。",
+        "hints": ["この演習の追加修正はJava 8向けの2.16.0です。"]
+      }
+    ],
+    "analysis": {
+      "cause": "ログに残すはずのメッセージの一部が、別の値を参照する指示として解釈される場合がありました。問題の処理を持っていたのはlog4j-coreです。ログ出力の呼び出し口であるlog4j-apiだけを使い、Coreを含まないアプリは、このCVEの対象外です。",
+      "impact": "外部由来の内容を記録する処理が、意図しない外部参照やコード実行につながり得ました。Webアプリが直接指定していなくても、別のライブラリを通じてCoreを含むことがあります。",
+      "remediation": "Java 8では2.15.0が初回の修正版でした。その後、特定の設定で別の問題が残ることが分かり、CVE-2021-45046として2.16.0で対処されました。ここではこの2件に限って確認します。"
+    },
+    "comparison": {
+      "vulnerable": "注文と集計の両方がCore 2.14.1を含みます。",
+      "fixed": "どちらの成果物もCore 2.16.0を含み、今回扱う2件の修正を確認できます。",
+      "difference": "更新対象の指定と配布物の作り直しは別工程です。両方の証拠があって初めて各成果物の状態を説明できます。",
+      "fixedLabRef": "fixed"
+    },
+    "prevention": [
+      "成果物ごとにSBOMを作成し、部品名・版とビルド番号を対応付ける。",
+      "追加勧告が出た場合は、すでに完了とした更新も含めて対象を再評価する。"
+    ],
+    "assessment": [
+      {
+        "id": "cause",
+        "question": "log4j-apiだけを更新した結果から何が分かりましたか。",
+        "answerExample": "呼び出し口を更新しても実装のCoreは2.14.1のままだった。このCVEへの対応では実際に同梱したCoreの版を確認する必要がある。",
+        "criteria": ["APIとCoreの役割を説明する", "検証表の版を根拠にする"]
+      },
+      {
+        "id": "evidence",
+        "question": "両方が2.15.0になった時点と2.16.0になった時点の判定差を説明してください。",
+        "answerExample": "初回のCVEに対する条件は2.15.0で満たしたが、追加修正は0件だった。2.16.0にそろえると追加の勧告にも両方が対応した。",
+        "criteria": ["2つの勧告を区別する", "両成果物の追加修正件数の差を示す"]
+      },
+      {
+        "id": "transfer",
+        "question": "集計だけ別チームが配布します。次の更新で何を提出してもらいますか。",
+        "answerExample": "稼働中の集計ジョブのビルド番号と、その成果物のSBOMを依頼し、Coreの版を勧告と照合する。",
+        "criteria": ["現物と記録を結び付ける", "依存部品の版を勧告と照合する"]
+      }
+    ]
+  }
+}

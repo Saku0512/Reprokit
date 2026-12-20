@@ -1,11 +1,31 @@
 {
   "registryVersion": 1,
   "cves": {
-    "CVE-2026-54088": ["vulhub/filebrowser-cve-2026-54088"]
+    "CVE-2026-54088": ["vulhub/filebrowser-cve-2026-54088"],
+    "CVE-2017-5638": ["reprokit/struts2-s2-045"],
+    "CVE-2021-44228": ["reprokit/log4j-cve-2021-44228"],
+    "CVE-2025-29927": ["reprokit/nextjs-cve-2025-29927"],
+    "CVE-2022-22965": ["reprokit/spring-cve-2022-22965"],
+    "CVE-2022-22947": ["reprokit/spring-cve-2022-22947"]
   },
   "labs": {
     "vulhub/filebrowser-cve-2026-54088": {
       "manifest": "manifests/vulhub/filebrowser-cve-2026-54088.yaml"
+    },
+    "reprokit/struts2-s2-045": {
+      "manifest": "manifests/reprokit/struts2-s2-045.yaml"
+    },
+    "reprokit/log4j-cve-2021-44228": {
+      "manifest": "manifests/reprokit/log4j-cve-2021-44228.yaml"
+    },
+    "reprokit/nextjs-cve-2025-29927": {
+      "manifest": "manifests/reprokit/nextjs-cve-2025-29927.yaml"
+    },
+    "reprokit/spring-cve-2022-22965": {
+      "manifest": "manifests/reprokit/spring-cve-2022-22965.yaml"
+    },
+    "reprokit/spring-cve-2022-22947": {
+      "manifest": "manifests/reprokit/spring-cve-2022-22947.yaml"
     }
   }
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -60,5 +61,47 @@ func TestToPreparedLabRejectsTamperedMaterializedCompose(t *testing.T) {
 	resolved := ResolvedLab{ID: "vulhub/filebrowser-cve-2026-54088", Source: Source{URL: "https://github.com/Saku0512/vulhub.git", Revision: strings.Repeat("a", 40), Subdirectory: "filebrowser/CVE-2026-54088"}}
 	if _, err := ToPreparedLab(resolved, MaterializedSource{URL: resolved.Source.URL, Revision: resolved.Source.Revision, Subdirectory: resolved.Source.Subdirectory, RuntimeCompose: []byte("changed")}); err == nil {
 		t.Fatal("tampered materialized source was accepted")
+	}
+}
+
+func TestApprovedWebLabsUseTheSharedResolverAndPrepare(t *testing.T) {
+	root, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	materializer, err := NewMaterializer().WithLocalRepository(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revision := strings.Repeat("1", 40)
+	for _, id := range []string{
+		"reprokit/struts2-s2-045",
+		"reprokit/log4j-cve-2021-44228",
+		"reprokit/nextjs-cve-2025-29927",
+		"reprokit/spring-cve-2022-22965",
+		"reprokit/spring-cve-2022-22947",
+	} {
+		t.Run(id, func(t *testing.T) {
+			resolved, err := (Resolver{}).Resolve("../../../registry", revision, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			source, err := materializer.Materialize(context.Background(), resolved, filepath.Join(t.TempDir(), "source"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			prepared, err := ToPreparedLab(resolved, source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			manager, err := runtime.NewManager(runtime.NewMemoryStore(), artifactProvider{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			session, err := manager.Prepare(context.Background(), prepared)
+			if err != nil || session.State != runtime.Prepared {
+				t.Fatalf("Prepare = %#v, %v", session, err)
+			}
+		})
 	}
 }

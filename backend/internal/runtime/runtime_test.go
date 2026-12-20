@@ -37,6 +37,32 @@ func TestPrepareDoesNotStartAndStartRechecksCompose(t *testing.T) {
 	}
 }
 
+func TestPrepareUsesReviewedLabIdentityWithoutProductSpecificBranch(t *testing.T) {
+	provider := &fakeProvider{}
+	manager, err := NewManager(NewMemoryStore(), provider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lab := validLab()
+	lab.LabID = "vulhub/httpd-cve-2021-41773"
+	lab.Artifact.SourceURL = "https://github.com/vulhub/vulhub.git"
+	lab.Artifact.SourceSubdirectory = "httpd/CVE-2021-41773"
+	session, err := manager.Prepare(context.Background(), lab)
+	if err != nil || session.State != Prepared || provider.starts != 0 {
+		t.Fatalf("Prepare = %#v, %v", session, err)
+	}
+	if _, err := manager.Start(context.Background(), session.ID); err != nil {
+		t.Fatal(err)
+	}
+	if provider.starts != 1 {
+		t.Fatalf("Start calls = %d", provider.starts)
+	}
+	lab.Artifact.SourceURL = "https://example.com/unreviewed.git"
+	if _, err := manager.Prepare(context.Background(), lab); err == nil {
+		t.Fatal("unreviewed source accepted")
+	}
+}
+
 func TestLifecycleRollsBackAndDeleteIsIdempotent(t *testing.T) {
 	provider := &fakeProvider{resources: Resources{Containers: []Container{{Name: "app", State: "running"}}}}
 	manager, _ := NewManager(NewMemoryStore(), provider)

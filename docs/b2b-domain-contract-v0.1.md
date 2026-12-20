@@ -387,3 +387,13 @@ PoCの生ログ、シェル履歴、Lab内のデータは既定では含めな�
 - [ ] 2名の主な変更対象が重複していない
 - [ ] 共有領域の変更手順が明記されている
 - [ ] @yui-szk がLearning / Trainingレーンの境界をレビューしている
+
+## 15. Web事例と対象製品Lab
+
+旧 `browser/…` 教材は、Webサーバー内の選択式シミュレーションとして扱う。`/practice/` の応答は `mode: "preview"` を返し、Runnerのコンテナ起動権限を持たない。画面には「模擬教材」と表示する。
+
+対象製品Labの5教材は `web-live/…` のLessonとしてコミット済みのカタログに含め、各Lessonの `vulnerable` 参照から承認済み `reprokit/…` Registryへ解決する。Webは共通の `/api/labs` にLesson ID、版、Lab参照だけを送る。Runnerは同一のResolver、Materializer、Lockfile検証、Guardrails、ProviderでPrepare、Start、Status、Stop、Deleteを扱う。Prepareでコンテナは起動しない。Startには受講者の明示確認を要する。HTTP入力から任意のCompose、イメージ、コマンド、対象ホストを指定できない。
+
+現段階では5件の旧版のみを起動する。修正版Labの参照は未登録とし、Lesson内で実動作比較が未提供であることを明示する。メモはブラウザ内に保存し、Lab操作に送信しない。実Labの起動確認は隔離した専用環境で行う。
+
+共有契約とLearning / Training側の変更は @Saku0512 と @yui-szk のレビュー対象とする。

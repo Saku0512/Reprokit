@@ -1,0 +1,133 @@
+{
+  "apiVersion": "reprokit.dev/v1alpha1",
+  "kind": "Lesson",
+  "metadata": {
+    "id": "web/struts-rollout",
+    "version": "1.0.0",
+    "title": "更新したのに一部の窓口だけ旧版のままになる"
+  },
+  "spec": {
+    "audience": "Webアプリの開発やリリースを担当する人",
+    "prerequisites": ["アプリをビルドしてサーバーに配備する流れを知っている"],
+    "durationMinutes": 15,
+    "objectives": [
+      "例外処理にも外部入力が届く理由を説明する",
+      "稼働版とビルドの版を区別し、更新漏れを見つける",
+      "修正の反映と通常業務の継続を別々に検証する"
+    ],
+    "case": {
+      "product": "Apache Struts 2",
+      "affectedVersions": "S2-045の対象は2.3.5〜2.3.31と2.5〜2.5.10。ここではJakarta Multipartパーサーを使う2.5系を扱います。",
+      "background": "2017年のEquifaxの情報流出では、オンライン窓口を通じて少なくとも1億4,550万人の個人情報に不正なアクセスがありました。\n\nここからは架空の申請窓口です。利用者の申請はAかBのどちらかに届きます。開発チームから「修正版のビルドが完成した」と連絡が来ました。受付を続けながら更新の完了を判断しましょう。"
+    },
+    "evidence": {
+      "cves": ["CVE-2017-5638"],
+      "references": [
+        {
+          "type": "cve-record",
+          "title": "CVE-2017-5638",
+          "url": "https://www.cve.org/CVERecord?id=CVE-2017-5638"
+        },
+        {
+          "type": "vendor-advisory",
+          "title": "Apache / S2-045",
+          "url": "https://cwiki.apache.org/confluence/display/WW/S2-045"
+        },
+        {
+          "type": "other",
+          "title": "米国会計検査院 / Equifax調査報告",
+          "url": "https://www.gao.gov/products/gao-18-559"
+        }
+      ]
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/Saku0512/Reprokit/blob/main/LICENSE",
+      "attribution": "教材本文と架空の演習はReprokitのオリジナル（Copyright (c) 2026 JPHACKS）。原典の権利は各発行者に帰属します。"
+    },
+    "labs": [
+      {
+        "ref": "vulnerable",
+        "labId": "browser/struts-rollout",
+        "purpose": "reproduce"
+      },
+      {
+        "ref": "fixed",
+        "labId": "browser/struts-rollout",
+        "purpose": "compare-fix"
+      }
+    ],
+    "steps": [
+      {
+        "id": "predict",
+        "title": "完了の根拠を予想する",
+        "instruction": "受付AとBが同じ画面を返すとします。Aでファイルを添付できたら、Bの修正も確認できたと言えるでしょうか。",
+        "expectedResult": "一回の操作から分かることと、別途記録が要ることを分けられます。",
+        "observation": "修正版の作成、配備、受付の動作のうち、何を直接確認できましたか。",
+        "hints": ["利用者からは担当サーバーを選べません。"]
+      },
+      {
+        "id": "observe",
+        "title": "いま動いている版を読む",
+        "labRef": "vulnerable",
+        "instruction": "初期値で「変更を検証する」を押します。窓口の稼働版と通常の添付の行を読みます。",
+        "expectedResult": "A・Bとも2.5.10で、通常の添付は受付可能です。",
+        "observation": "業務が動いているという事実だけで、修正の有無を判断できますか。",
+        "hints": ["添付の行と製品の版を別々に読みます。"]
+      },
+      {
+        "id": "compare",
+        "title": "配備先を一つに絞る",
+        "labRef": "vulnerable",
+        "instruction": "2.5.10.1を選び、新しいビルドを窓口Aだけに配備して検証します。",
+        "expectedResult": "Aが2.5.10.1に変わり、Bは2.5.10のままです。",
+        "observation": "ビルドが一つでも、利用者によって異なる処理が残るのはなぜですか。",
+        "hints": ["窓口Aと窓口Bの2行を比べます。"]
+      },
+      {
+        "id": "verify",
+        "title": "受付を維持して修正をそろえる",
+        "labRef": "fixed",
+        "instruction": "必要な窓口を配備先に含めて再検証します。通常の添付を一度停止した場合とも比べ、最後に業務要件を満たす状態に戻します。",
+        "expectedResult": "両方が2.5.10.1になり、添付を継続したときに3項目を満たします。",
+        "observation": "運用担当者に渡す証拠として何を記録しますか。",
+        "hints": ["全台の反映と受付の動作を同時に確かめます。"]
+      }
+    ],
+    "analysis": {
+      "cause": "添付を受け付ける処理では、入力を読み取れないときにエラーメッセージを作ります。Struts 2では、この経路で入力に由来する文字列が式として評価されることがありました。正常に添付できることを確認するテストだけでは、この例外経路を検証できません。",
+      "impact": "サーバー上で意図しない処理が実行されるおそれがあります。複数台で同じ窓口を運用する構成では、旧版が残る限り、更新済みの1台を確認しても全体の対策完了は示せません。",
+      "remediation": "Apacheは当時、2.5系には2.5.10.1、2.3系には2.3.32を案内しました。この演習では修正を含む成果物を全台に反映し、実際に稼働する版を確認します。"
+    },
+    "comparison": {
+      "vulnerable": "AとBはともに2.5.10。通常の申請はできます。",
+      "fixed": "AとBはともに2.5.10.1。通常の申請を引き続き受け付けます。",
+      "difference": "正常な業務の結果が同じでも、実際に稼働する部品の版が変わりました。",
+      "fixedLabRef": "fixed"
+    },
+    "prevention": [
+      "配備先の一覧と、各サーバーで実際に読み込まれた版を照合する。",
+      "通常の添付と不正な形式を安全にエラーとして処理する場合の両方を回帰テストに含める。"
+    ],
+    "assessment": [
+      {
+        "id": "cause",
+        "question": "ファイルを受け付ける画面で、なぜ例外処理もレビューする必要がありますか。",
+        "answerExample": "受信できなかった入力もエラーメッセージに入り得る。外部由来の文字列を式として評価せず、データとして扱えているかを確認する。",
+        "criteria": ["例外処理へ入力が渡ることを指摘する", "データと式の扱いを区別する"]
+      },
+      {
+        "id": "evidence",
+        "question": "Aだけを更新した段階で、リリース完了と報告できない根拠は何ですか。",
+        "answerExample": "Aは2.5.10.1だが、Bでは2.5.10が稼働している。通常の添付が成功してもBに修正が入ったことにはならない。",
+        "criteria": ["稼働中の2台の差を示す", "通常業務の成否だけでは判断できないと説明する"]
+      },
+      {
+        "id": "transfer",
+        "question": "夜間に予備機を追加する運用になりました。どんな確認を自動化しますか。",
+        "answerExample": "予備機を受付に加える直前に稼働中の部品の版を承認版と照合し、添付の回帰テストに合格した機体だけを使う。",
+        "criteria": ["後から増える機体を含める", "版と業務機能の両方を確認する"]
+      }
+    ]
+  }
+}

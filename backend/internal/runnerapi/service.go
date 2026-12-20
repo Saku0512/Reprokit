@@ -26,8 +26,8 @@ func NewLifecycleService(manager *runtime.Manager, fixed FixedLab) (*LifecycleSe
 	if fixed.Lesson.LessonID == "" || fixed.Lesson.LessonVersion == "" || fixed.Lesson.LabRef == "" {
 		return nil, errors.New("fixed Lesson reference is required")
 	}
-	if fixed.Prepared.LabID != "vulhub/filebrowser-cve-2026-54088" {
-		return nil, errors.New("only the File Browser Lab may be configured")
+	if fixed.Prepared.LabID == "" {
+		return nil, errors.New("configured Lab is required")
 	}
 	return &LifecycleService{manager: manager, fixed: fixed}, nil
 }

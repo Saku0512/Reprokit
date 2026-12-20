@@ -1,3 +1,4 @@
+import { practiceHandler } from "./practice.mjs";
 import { buildFrontend } from "./scripts/frontend.mjs";
 import http from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -6,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const files = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
+  ["/practice-view", ["index.html", "text/html; charset=utf-8"]],
   ["/runner", ["runner.html", "text/html; charset=utf-8"]],
   ["/admin", ["admin.html", "text/html; charset=utf-8"]],
   ["/assets/reprokit-icon.png", ["assets/reprokit-icon.png", "image/png"]],
@@ -79,6 +81,7 @@ export function createWebServer({
 } = {}) {
   const root = new URL(dist ? "./dist/" : "./", import.meta.url);
   let frontendBuild;
+  const practice = practiceHandler({ cookieValue, requestBody });
 
   const adminSessions = new Map();
   const oidcFlows = new Map();
@@ -131,6 +134,8 @@ export function createWebServer({
       response.writeHead(403).end("invalid request target");
       return;
     }
+
+    if (url.pathname.startsWith("/practice/")) return practice(request, response, url, ownOrigin);
 
     if (url.pathname === "/api/admin/login") {
       if (!adminEnabled) {
@@ -420,7 +425,7 @@ export function createWebServer({
     }
     try {
       let data = await readFile(new URL(asset[0], root));
-      if ((asset[0] === "index.html" || asset[0] === "runner.html") && runner)
+      if ((url.pathname === "/" || url.pathname === "/runner") && runner)
         data = Buffer.from(
           data
             .toString()

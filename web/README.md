@@ -1,8 +1,26 @@
 # 受講UI
 
+## Web事例の教材と対象製品Lab
+
+「対象製品Lab」には、レビュー済みの5件を掲載する。File Browserと同じRegistry、Resolver、Materializer、Runnerの経路で旧版の対象製品を準備する。画面からは、Lessonに固定されたLab参照だけを送る。Prepareは固定ソースとComposeを検査し、コンテナを起動しない。受講者が確認欄にチェックして「起動」を押した後、Runnerがループバックに限定して起動する。状態を再取得、停止、削除も共通の `/api/labs` を使う。
+
+| CVE | 起動する製品 | Lesson |
+| --- | --- | --- |
+| CVE-2017-5638 | Apache Struts 2.3.30 | [Struts教材](../lessons/live-struts2-s2-045.json) |
+| CVE-2021-44228 | Apache Solr 8.11.0（Log4jを同梱） | [Log4j教材](../lessons/live-log4j-cve-2021-44228.json) |
+| CVE-2025-29927 | Next.js 15.2.2 | [Next.js教材](../lessons/live-nextjs-cve-2025-29927.json) |
+| CVE-2022-22965 | Spring Web MVC 5.3.17 | [Spring MVC教材](../lessons/live-spring-cve-2022-22965.json) |
+| CVE-2022-22947 | Spring Cloud Gateway 3.1.0 | [Gateway教材](../lessons/live-spring-cve-2022-22947.json) |
+
+各教材は予想、準備、観察、原因、修正方針、確認計画の6段階で進む。現在は旧版だけが起動対象で、修正版Labによる実動作比較は次の段階で用意する。演習URLはRunnerが確認した `127.0.0.1` の公開先だけを表示する。実在のサイトや他人のサーバーを対象にしない。入力したメモとLabのセッションIDはブラウザに保存し、メモをRunnerへ送信しない。
+
+「模擬教材」の5件は、以前の架空の配備記録を使うブラウザ演習として残す。`/practice/` はWebサーバー内の選択式シミュレーションであり、対象製品のDocker環境ではない。MOVEitとHTTP/2 Rapid Resetもこの模擬教材に限る。実際の対象製品Labは上の5件から選ぶ。模擬教材の進め方は[講師用ガイド](../docs/training/web-case-facilitator-guide.md)を参照する。
+
+[採用レビュー](../docs/training/web-lab-review.md)に、固定した構成、出典、ポート、安全検査、残る検証を記録した。一般の検証コマンドは実際の脆弱版を起動しない。専用環境での起動確認は別途実施する。
+
 ## Reactサンプル画面
 
-教材一覧、分野フィルター、5つの学習フェーズ、Lab操作ダイアログ、進捗、表示切替を再現する。
+教材一覧、分野フィルター、6つの学習フェーズ、Lab操作ダイアログ、進捗、表示切替を再現する。
 教材詳細は縦のナビゲーションと、上から読み進める構成にする。
 初めて教材を開くと概要を表示し、「学習を開始する」でStep 1を下に表示する。
 「次へ」で次の章を下へ追加し、滑らかにスクロールして移動する。
@@ -65,6 +83,7 @@ web/
 ├── runner.html
 ├── admin.html
 ├── server.mjs               # 静的配信とRunnerへの転送
+├── practice.mjs             # 模擬教材のローカル演習セッション
 └── launch.mjs               # Go RunnerとWebの起動
 ```
 
@@ -135,7 +154,7 @@ OIDCから返る `sub` は、あらかじめ組織ユーザーへ登録された
 起動時にはコミット済みのRegistryとFile Browser教材を同じHEADのスナップショットから検証する。
 作業ツリーの未コミット教材や設定変更は公開対象へ混ぜない。
 固定ソースの取得は最初の「Labを準備する」まで遅らせ、共通のResolver、Materializer、Core検査を通す。
-起動と教材閲覧ではGitの外部通信やDocker操作を行わない。
+起動時は前回のRunnerが残したリソースを回収する。教材を開くだけでは新たなコンテナは作られない。
 準備もコンテナを起動しない。
 
 保存先は `REPROKIT_STATE_DIR`、未指定なら `$XDG_STATE_HOME/reprokit`、XDG未指定なら `~/.local/state/reprokit`。
@@ -143,7 +162,7 @@ OIDCから返る `sub` は、あらかじめ組織ユーザーへ登録された
 受講状態、研修の割り当て・提出、Labの検証情報を保存し、プロセスを再起動しても復元する。
 Ctrl+CでWebとRunnerを終了する。
 親Webシェルのパイプが切れた場合もRunnerを終了する。
-アプリ終了はLab削除の操作ではないため、演習後は画面で停止と削除を行う。
+File Browserと対象製品Labは演習後に画面で停止と削除を行う。Runner再起動時は残されたリソースを回収する。
 
 既存Runnerへ接続する組み込み用途では、`REPROKIT_RUNNER_ORIGIN`と`REPROKIT_RUNNER_TOKEN`を起動元で設定し、`npm run web:start:external`を使う。
 接続先は `http://127.0.0.1:<Runnerのport>`、トークンはRunnerが発行した値を指定する。

@@ -1,0 +1,141 @@
+{
+  "apiVersion": "reprokit.dev/v1alpha1",
+  "kind": "Lesson",
+  "metadata": {
+    "id": "web-live/struts2-s2-045",
+    "version": "1.0.0",
+    "title": "Strutsのファイルアップロード処理を調べる"
+  },
+  "spec": {
+    "audience": "Webアプリケーションの開発・運用担当者",
+    "prerequisites": [
+      "HTTPの基本を知っている"
+    ],
+    "durationMinutes": 20,
+    "objectives": [
+      "公表情報と対象製品の版を対応づける",
+      "旧版の対象製品をローカルで観察する",
+      "原因と修正方針を説明する"
+    ],
+    "case": {
+      "product": "Apache Struts 2",
+      "affectedVersions": "2.3.30",
+      "background": "CVE-2017-5638を題材に、Apache Struts 2 2.3.30をローカルで起動する教材です。不正なContent-Typeを処理する例外経路でOGNL式が評価され、サーバー上で意図しない処理につながります。"
+    },
+    "evidence": {
+      "cves": [
+        "CVE-2017-5638"
+      ],
+      "references": [
+        {
+          "type": "cve-record",
+          "title": "CVE-2017-5638",
+          "url": "https://www.cve.org/CVERecord?id=CVE-2017-5638"
+        },
+        {
+          "type": "vendor-advisory",
+          "title": "Apache Struts 2のセキュリティ情報",
+          "url": "https://cwiki.apache.org/confluence/display/WW/S2-045"
+        }
+      ]
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/Saku0512/Reprokit/blob/main/LICENSE",
+      "attribution": "教材本文はReprokitのオリジナル。製品と脆弱性の記述は各発行者の資料に基づきます。Labイメージと上流構成はVulhubの配布物です。"
+    },
+    "labs": [
+      {
+        "ref": "vulnerable",
+        "labId": "reprokit/struts2-s2-045",
+        "purpose": "reproduce"
+      }
+    ],
+    "steps": [
+      {
+        "id": "predict",
+        "title": "観察する条件を決める",
+        "instruction": "脆弱性情報と対象版を読み、どの入力と処理の境界を調べるか予想します。",
+        "expectedResult": "確認する入力・処理・結果を一つずつ書けます。",
+        "observation": "観察した事実と推測を分けて記録してください。",
+        "hints": []
+      },
+      {
+        "id": "prepare",
+        "title": "対象製品の旧版を準備する",
+        "labRef": "vulnerable",
+        "instruction": "承認済みLabのPrepareを実行し、検査を通った後に起動を明示確認します。",
+        "expectedResult": "状態がrunningになり、公開先が127.0.0.1であることを確認できます。",
+        "observation": "観察した事実と推測を分けて記録してください。",
+        "hints": []
+      },
+      {
+        "id": "observe",
+        "title": "挙動と実行条件を観察する",
+        "labRef": "vulnerable",
+        "instruction": "LabのローカルURLを開き、製品の画面と通常の応答を観察します。外部サイトには送信しません。",
+        "expectedResult": "対象製品と版、公開ポート、通常の応答を記録できます。",
+        "observation": "観察した事実と推測を分けて記録してください。",
+        "hints": []
+      },
+      {
+        "id": "analyze",
+        "title": "原因を説明する",
+        "instruction": "Content-Typeを含む外部入力が、エラー処理で式として評価される経路をなくす必要があります。",
+        "expectedResult": "入力がどの信頼境界を越えるか説明できます。",
+        "observation": "観察した事実と推測を分けて記録してください。",
+        "hints": []
+      },
+      {
+        "id": "remediate",
+        "title": "修正方針と照らす",
+        "instruction": "Apacheの修正版へ更新し、実際に稼働する全てのインスタンスで版を確認します。",
+        "expectedResult": "公式の対策と、自分たちの構成で必要な確認を分けて書けます。",
+        "observation": "観察した事実と推測を分けて記録してください。",
+        "hints": []
+      },
+      {
+        "id": "review",
+        "title": "変更後の確認を設計する",
+        "instruction": "修正版の製品Labは次の段階で用意します。現時点では、修正版で再確認すべき通常操作と危険な経路を計画します。",
+        "expectedResult": "比較のための観察項目を作成し、起動したLabを停止・削除できます。",
+        "observation": "観察した事実と推測を分けて記録してください。",
+        "hints": []
+      }
+    ],
+    "analysis": {
+      "cause": "Content-Typeを含む外部入力が、エラー処理で式として評価される経路をなくす必要があります。",
+      "impact": "不正なContent-Typeを処理する例外経路でOGNL式が評価され、サーバー上で意図しない処理につながります。",
+      "remediation": "Apacheの修正版へ更新し、実際に稼働する全てのインスタンスで版を確認します。"
+    },
+    "comparison": {
+      "vulnerable": "旧版の対象製品で入力・処理・応答を観察します。",
+      "fixed": "修正版Labは次の段階で追加します。",
+      "difference": "修正版では同じ条件で危険な経路が防がれ、通常操作は維持されることを確認します。"
+    },
+    "prevention": [
+      "依存製品の版と稼働版を定期的に確認する",
+      "公開エンドポイントと入力の信頼境界を点検する"
+    ],
+    "assessment": [
+      {
+        "id": "explain",
+        "question": "今回の製品で、外部入力はどの処理へ届きますか。",
+        "answerExample": "Content-Typeを含む外部入力が、エラー処理で式として評価される経路をなくす必要があります。",
+        "criteria": [
+          "製品と対象版を示す",
+          "入力と処理の境界を説明する"
+        ]
+      },
+      {
+        "id": "verify",
+        "question": "修正版で何を再確認しますか。",
+        "answerExample": "危険な経路が防がれることと、通常操作が維持されることを確認します。",
+        "criteria": [
+          "危険な経路を含む",
+          "通常操作を含む"
+        ]
+      }
+    ]
+  }
+}
