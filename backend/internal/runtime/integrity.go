@@ -144,7 +144,7 @@ func verifyArtifact(session Session) ([]byte, error) {
 }
 
 func reviewedSource(url string) bool {
-	return url == "https://github.com/Saku0512/vulhub.git" || url == "https://github.com/vulhub/vulhub.git"
+	return url == "https://github.com/Saku0512/vulhub.git" || url == "https://github.com/vulhub/vulhub.git" || url == "https://github.com/Saku0512/Reprokit.git"
 }
 
 func decodeLock(contents []byte) (lockDocument, error) {

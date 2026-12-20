@@ -1,0 +1,27 @@
+apiVersion: reprokit.dev/v1alpha1
+kind: Lab
+metadata:
+  id: reprokit/struts2-s2-045
+  name: Apache Struts 2 S2-045
+spec:
+  cves:
+    - CVE-2017-5638
+  source:
+    type: git
+    url: https://github.com/Saku0512/Reprokit.git
+    revision: 14f27697eb3bd69d005c2d3858637f83a8297b90
+    subdirectory: labs/approved/struts2-s2-045
+  runtime:
+    type: docker-compose
+    file: docker-compose.yml
+    platform: linux/amd64
+    guardrails:
+      maxRuntimeSeconds: 1800
+      cpuCores: 1
+      memoryMiB: 2048
+      pids: 256
+      diskMiB: 2048
+      egress: none
+  target:
+    product: Apache Struts 2
+    version: 2.3.30

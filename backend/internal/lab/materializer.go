@@ -39,6 +39,20 @@ func NewMaterializer() Materializer {
 	return materializer
 }
 
+// WithLocalRepository は同じリポジトリに固定されたLabソースをGitオブジェクトから読む。
+func (materializer Materializer) WithLocalRepository(repository string) (Materializer, error) {
+	if !filepath.IsAbs(repository) {
+		return Materializer{}, errors.New("local repository must be absolute")
+	}
+	backend, ok := materializer.backend.(execGitBackend)
+	if !ok {
+		return Materializer{}, errors.New("local repository requires the Git backend")
+	}
+	backend.localRepository = repository
+	materializer.backend = backend
+	return materializer, nil
+}
+
 // NewMaterializerWithNetwork は明示された企業ネットワーク設定だけでGitを取得する。
 func NewMaterializerWithNetwork(config network.Config) (Materializer, error) {
 	if err := config.Validate(); err != nil {
