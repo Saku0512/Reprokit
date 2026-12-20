@@ -129,7 +129,11 @@ func newApplication(ctx context.Context, config configuration, provider runtime.
 	if err := manager.Recover(ctx); err != nil {
 		return nil, fmt.Errorf("recover Lab resources from a previous Runner: %w", err)
 	}
-	service := &lazyService{manager: manager, resolved: resolved, materialize: materialize, state: config.state}
+	approved := make(map[runnerapi.LessonReference]lab.ResolvedLab)
+	for _, reference := range value.Spec.Labs {
+		approved[runnerapi.LessonReference{LessonID: value.Metadata.ID, LessonVersion: value.Metadata.Version, LabRef: reference.Ref}] = resolved
+	}
+	service := &lazyService{manager: manager, approved: approved, materialize: materialize, state: config.state, services: make(map[runnerapi.LessonReference]*runnerapi.LifecycleService), prepared: make(map[string]runtime.PreparedLab)}
 	server, err := lesson.NewLocalServer(catalog, study, service)
 	if err != nil {
 		return nil, err
@@ -343,43 +347,50 @@ func (app *application) Close() {
 // 起動と教材閲覧では取得もDocker操作もしない。最初のPrepareだけが固定ソースを取得する。
 type lazyService struct {
 	manager     *runtime.Manager
-	resolved    lab.ResolvedLab
+	approved    map[runnerapi.LessonReference]lab.ResolvedLab
 	materialize materializeSource
 	state       string
 	mu          sync.Mutex
-	service     *runnerapi.LifecycleService
+	services    map[runnerapi.LessonReference]*runnerapi.LifecycleService
+	prepared    map[string]runtime.PreparedLab
 }
 
 func (service *lazyService) Prepare(ctx context.Context, reference runnerapi.LessonReference) (runtime.Session, error) {
-	expected := runnerapi.LessonReference{LessonID: lessonID, LessonVersion: lessonVersion, LabRef: "vulnerable"}
-	if reference != expected {
-		return runtime.Session{}, errors.New("only the reviewed File Browser comparison reference can be prepared")
+	resolved, approved := service.approved[reference]
+	if !approved {
+		return runtime.Session{}, errors.New("Lesson reference is absent from the reviewed Registry")
 	}
 	service.mu.Lock()
 	defer service.mu.Unlock()
-	if service.service == nil {
-		root, err := os.MkdirTemp(service.state, ".source-*")
+	configured := service.services[reference]
+	if configured == nil {
+		prepared, cached := service.prepared[resolved.ID]
+		if !cached {
+			root, err := os.MkdirTemp(service.state, ".source-*")
+			if err != nil {
+				return runtime.Session{}, err
+			}
+			defer os.RemoveAll(root)
+			fetchContext, cancel := context.WithTimeout(ctx, 90*time.Second)
+			defer cancel()
+			materialized, err := service.materialize(fetchContext, resolved, filepath.Join(root, "lab"))
+			if err != nil {
+				return runtime.Session{}, err
+			}
+			prepared, err = lab.ToPreparedLab(resolved, materialized)
+			if err != nil {
+				return runtime.Session{}, err
+			}
+			service.prepared[resolved.ID] = prepared
+		}
+		fixed, err := runnerapi.NewLifecycleService(service.manager, runnerapi.FixedLab{Lesson: reference, Prepared: prepared})
 		if err != nil {
 			return runtime.Session{}, err
 		}
-		defer os.RemoveAll(root)
-		fetchContext, cancel := context.WithTimeout(ctx, 90*time.Second)
-		defer cancel()
-		materialized, err := service.materialize(fetchContext, service.resolved, filepath.Join(root, "lab"))
-		if err != nil {
-			return runtime.Session{}, err
-		}
-		prepared, err := lab.ToPreparedLab(service.resolved, materialized)
-		if err != nil {
-			return runtime.Session{}, err
-		}
-		fixed, err := runnerapi.NewLifecycleService(service.manager, runnerapi.FixedLab{Lesson: expected, Prepared: prepared})
-		if err != nil {
-			return runtime.Session{}, err
-		}
-		service.service = fixed
+		configured = fixed
+		service.services[reference] = fixed
 	}
-	return service.service.Prepare(ctx, reference)
+	return configured.Prepare(ctx, reference)
 }
 func (service *lazyService) Start(ctx context.Context, id string) (runtime.Session, error) {
 	return service.manager.Start(ctx, id)

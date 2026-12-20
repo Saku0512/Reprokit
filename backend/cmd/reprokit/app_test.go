@@ -134,6 +134,11 @@ func TestRealCoreWiringDefersPreparationAndRestoresAfterRestart(t *testing.T) {
 	if fetches.Load() != 1 || provider.starts.Load() != 0 || provider.inspections.Load() != 0 || session.State != runtime.Prepared || len(session.Endpoints) != 2 {
 		t.Fatal("Prepare did not preserve the real Core safety boundary")
 	}
+	var comparison runtime.Session
+	requestJSON(t, origin, token, http.MethodPost, "/api/labs", map[string]any{"lessonId": lessonID, "lessonVersion": lessonVersion, "labRef": "fixed"}, 200, &comparison)
+	if comparison.LabID != session.LabID || comparison.ID == session.ID || fetches.Load() != 1 || provider.starts.Load() != 0 {
+		t.Fatal("reviewed comparison reference did not reuse the resolved Lab")
+	}
 	requestJSON(t, origin, token, http.MethodPost, "/api/labs/"+session.ID+"/start", map[string]bool{"confirmed": false}, 400, nil)
 	if provider.starts.Load() != 0 {
 		t.Fatal("unconfirmed start executed")
