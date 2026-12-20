@@ -75,13 +75,14 @@ function cookieValue(request, name) {
 // 管理トークンはブラウザへ渡さず、Webシェル内のログインセッションからだけ利用する。
 export function createWebServer({
   runner = null,
+  practiceRunner = null,
   management = null,
   admin = null,
   dist = false,
 } = {}) {
   const root = new URL(dist ? "./dist/" : "./", import.meta.url);
   let frontendBuild;
-  const practice = practiceHandler({ cookieValue, requestBody });
+  const practice = practiceHandler({ cookieValue, requestBody, practiceRunner });
 
   const adminSessions = new Map();
   const oidcFlows = new Map();

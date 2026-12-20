@@ -65,8 +65,10 @@ function bootstrap(child) {
           value.administratorId,
           value.oidcEnabled,
         );
-        if (!runner || !management) throw new Error("missing Runner configuration");
-        finish(null, { runner, management });
+        const practiceRunner = runnerConfig(value.origin, value.practiceToken);
+        if (!runner || !management || !practiceRunner)
+          throw new Error("missing Runner configuration");
+        finish(null, { runner, management, practiceRunner });
       } catch {
         finish(new Error("Runnerの初期化応答が不正です。"));
       }
@@ -106,7 +108,7 @@ export async function launch({
       if (child && child.exitCode === null && child.signalCode === null) {
         const exited = once(child, "exit");
         child.kill("SIGTERM");
-        const kill = setTimeout(() => child.kill("SIGKILL"), 6000);
+        const kill = setTimeout(() => child.kill("SIGKILL"), 32000);
         try {
           await exited;
         } finally {
