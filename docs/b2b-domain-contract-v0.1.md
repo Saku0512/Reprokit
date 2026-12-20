@@ -388,12 +388,12 @@ PoCの生ログ、シェル履歴、Lab内のデータは既定では含めな�
 - [ ] 共有領域の変更手順が明記されている
 - [ ] @yui-szk がLearning / Trainingレーンの境界をレビューしている
 
-## 15. Web事例のローカル演習（レビュー案）
+## 15. Web事例と対象製品Lab
 
-Web事例5件の `browser/…` は教材の論理IDのまま扱う。統合起動時の `/practice/` 応答には実行方式 `mode: "docker"` を追加する。単独Webサーバーのプレビューは `mode: "preview"` と明示する。既存のLesson、Registry、File Browser API、提出物には変更がなく、保存データの移行は不要。
+旧 `browser/…` 教材は、Webサーバー内の選択式シミュレーションとして扱う。`/practice/` の応答は `mode: "preview"` を返し、Runnerのコンテナ起動権限を持たない。画面には「模擬教材」と表示する。
 
-- 学習画面から渡せるのは既存の教材・世代・選択番号だけ。起動確認後に限り、Webサーバーは専用の認証情報でローカルRunnerに固定教材の公開記録を渡す。専用の経路と認証情報はブラウザに公開しない。
-- Runnerは教材ごとのSHA-256が一致した静的JSONだけを受け入れる。コンテナ構成、上限、ループバックのポートはRunnerが決める。実行用Registryへの登録、教材のコードや自由記述の実行、実在製品の起動は行わない。
-- 観察と修正比較では、選択番号に対応するJSONをコンテナから取得して照合する。取得や照合に失敗したときは結果を更新しない。停止、削除、期限、再起動時の回収はRunnerが担当する。
+対象製品Labの5教材は `web-live/…` のLessonとしてコミット済みのカタログに含め、各Lessonの `vulnerable` 参照から承認済み `reprokit/…` Registryへ解決する。Webは共通の `/api/labs` にLesson ID、版、Lab参照だけを送る。Runnerは同一のResolver、Materializer、Lockfile検証、Guardrails、ProviderでPrepare、Start、Status、Stop、Deleteを扱う。Prepareでコンテナは起動しない。Startには受講者の明示確認を要する。HTTP入力から任意のCompose、イメージ、コマンド、対象ホストを指定できない。
 
-レビュー依頼先は @Saku0512（隔離・回収）と @yui-szk（学習画面・記録の扱い）。両者とも未レビュー。
+現段階では5件の旧版のみを起動する。修正版Labの参照は未登録とし、Lesson内で実動作比較が未提供であることを明示する。メモはブラウザ内に保存し、Lab操作に送信しない。実Labの起動確認は隔離した専用環境で行う。
+
+共有契約とLearning / Training側の変更は @Saku0512 と @yui-szk のレビュー対象とする。

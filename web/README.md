@@ -1,37 +1,22 @@
 # 受講UI
 
-## Web事例の教材
+## Web事例の教材と対象製品Lab
 
-受講画面の「教材を選ぶ」で「Web事例」を選ぶと、5教材（計80分）に絞り込める。File Browserと共通の6章構成で、「学習を開始する」から順に読み進める。各事例にCVEレコードと出典を掲載する。表示する版は当時の修正を学ぶためのもので、現在の導入推奨版は各製品の最新の案内で確認する。
+「対象製品Lab」には、レビュー済みの5件を掲載する。File Browserと同じRegistry、Resolver、Materializer、Runnerの経路で旧版の対象製品を準備する。画面からは、Lessonに固定されたLab参照だけを送る。Prepareは固定ソースとComposeを検査し、コンテナを起動しない。受講者が確認欄にチェックして「起動」を押した後、Runnerがループバックに限定して起動する。状態を再取得、停止、削除も共通の `/api/labs` を使う。
 
-| 事例 | テーマ | 確認すること |
+| CVE | 起動する製品 | Lesson |
 | --- | --- | --- |
-| Apache Struts 2（CVE-2017-5638） | 更新漏れ | 2台の窓口への反映と添付受付の両立 |
-| Log4Shell（CVE-2021-44228） | 推移的な依存関係 | 同梱されたCoreと後続のCVE-2021-45046への対応 |
-| MOVEit Transfer（CVE-2023-34362） | 復旧判断 | 更新記録と事故対応の完了記録の確認 |
-| HTTP/2 Rapid Reset（CVE-2023-44487） | 可用性 | 終端の異なる経路ごとの対策状況 |
-| Next.js（CVE-2025-29927） | 認可 | 修正適用とデータ取得時の所有者確認 |
+| CVE-2017-5638 | Apache Struts 2.3.30 | [Struts教材](../lessons/live-struts2-s2-045.json) |
+| CVE-2021-44228 | Apache Solr 8.11.0（Log4jを同梱） | [Log4j教材](../lessons/live-log4j-cve-2021-44228.json) |
+| CVE-2025-29927 | Next.js 15.2.2 | [Next.js教材](../lessons/live-nextjs-cve-2025-29927.json) |
+| CVE-2022-22965 | Spring Web MVC 5.3.17 | [Spring MVC教材](../lessons/live-spring-cve-2022-22965.json) |
+| CVE-2022-22947 | Spring Cloud Gateway 3.1.0 | [Gateway教材](../lessons/live-spring-cve-2022-22947.json) |
 
-修正前の確認、架空の記録での再現、処理の見直し、コード修正、公式の修正方針との照合、修正前後の比較の順に進む。コード修正では教材用の判定式を文字列として照合する。入力コードは実行しない。最後の章の確認課題3問は教材別で、完了後は共通の4問で[まとめノート](../docs/training/learning-summary-notes-v1.md)を作成できる。
+各教材は予想、準備、観察、原因、修正方針、確認計画の6段階で進む。現在は旧版だけが起動対象で、修正版Labによる実動作比較は次の段階で用意する。演習URLはRunnerが確認した `127.0.0.1` の公開先だけを表示する。実在のサイトや他人のサーバーを対象にしない。入力したメモとLabのセッションIDはブラウザに保存し、メモをRunnerへ送信しない。
 
-### ローカル演習環境
+「模擬教材」の5件は、以前の架空の配備記録を使うブラウザ演習として残す。`/practice/` はWebサーバー内の選択式シミュレーションであり、対象製品のDocker環境ではない。MOVEitとHTTP/2 Rapid Resetもこの模擬教材に限る。実際の対象製品Labは上の5件から選ぶ。模擬教材の進め方は[講師用ガイド](../docs/training/web-case-facilitator-guide.md)を参照する。
 
-統合起動（`npm run web:start` または `npm run web:dev`）では、教材上部に「演習環境　Docker」と表示する。「DEPLOY」で説明を読み、確認して起動すると、Go Runnerが教材ごとにDocker Composeで静的な教材配信サーバーとプロキシを作成する。起動するのはApache HTTP ServerとCaddy。各CVEの対象製品は起動せず、架空の配備記録を使って対策の判断を練習する。
-
-初回は固定したイメージの取得に時間がかかることがある。「RUNNING」の横に配信元の `127.0.0.1` とポートが表示される。Web単体起動時は「プレビュー」と表示し、Dockerを使わない。統合起動で接続に失敗してもプレビューへは切り替わらない。演習APIが見つからない場合、Webのビルド後に古いWebプロセスを終了して統合版を起動し、ページを再読み込みする。
-
-- 「RUNNING」ではStep 2の観察とStep 6の修正比較をそれぞれ別タブで開ける。設定を変えて「変更を検証する」を押し、元の教材の該当する章で「演習結果を取り込む」を選ぶ。教材内の検証も接続中はサーバーで行う。
-- 「STOP」で検証を停止し、「DEPLOY」で記録を保持して再開する。再開前の別タブは無効になるため、教材から開き直す。
-- 「DESTROY」でこの教材の演習セッションと専用コンテナを削除する。統合版では停止中を含め同時に5件まで保持する。最初の起動から60分経過するか、Webサーバーが終了した場合もセッションを破棄する。タブを閉じるだけでは停止しない。
-- 起動前の「READY」では従来の単独練習ができる。停止中や接続エラーのときは検証を無効化する。
-
-[演習セッション](practice.mjs) はWebサーバー内で教材・ブラウザごとに分け、Step 2とStep 6の直近の設定と結果をメモリで保持する。[演習データと判定処理](src/learner/web-cve-labs.ts) は単独練習と共通。受講者が操作するデータは3項目の選択番号だけを送り、予想・観察メモ・判定式・回答を送信しない。画面から実行コマンド、ファイルパス、接続先を指定する機能はない。
-
-[Runner](../backend/internal/runtime/practice.go) は教材ごとの全選択肢を含むJSONをSHA-256で照合し、専用コンテナに静的ファイルとして配置する。検証ごとに選択した設定の記録をHTTPで取得し、内容の一致を確認する。教材データを変更した場合は固定値と内容を併せてレビューする。専用のDocker統合テストは `REPROKIT_RUN_DOCKER_TESTS=1 npm run verify:full` で実行できる。
-
-予想・設定・検証結果の表示状態・観察メモ・判定式・回答はこのブラウザの `reprokit:web-lessons:<教材ID>@<版>` に保存する。進捗は同じキーの末尾に `:steps` を付けて記録する。Step 2とStep 6は設定を別々に保存する。以前の演習記録があれば設定・検証結果の表示状態・メモを引き継ぐ。実際の機密情報を入力しない。「初期値に戻す」は表示中の章の設定と検証結果だけを初期化する。演習セッションを削除してもブラウザに保存した記録は残る。Registryの実行用Labや研修管理の提出・完了判定からは独立している。
-
-[教材原稿](../lessons/web-cases/) と [講師用の進行ガイド](../docs/training/web-case-facilitator-guide.md) を参照。[配信用データの生成処理](scripts/web-lessons.mjs) は対象の5件を明示し、回答例と評価基準を除いてビルドする。定期取得したCVE情報の草稿は自動で配信しない。
+[採用レビュー](../docs/training/web-lab-review.md)に、固定した構成、出典、ポート、安全検査、残る検証を記録した。一般の検証コマンドは実際の脆弱版を起動しない。専用環境での起動確認は別途実施する。
 
 ## Reactサンプル画面
 
@@ -98,7 +83,7 @@ web/
 ├── runner.html
 ├── admin.html
 ├── server.mjs               # 静的配信とRunnerへの転送
-├── practice.mjs             # Web事例のローカル演習セッション
+├── practice.mjs             # 模擬教材のローカル演習セッション
 └── launch.mjs               # Go RunnerとWebの起動
 ```
 
@@ -173,11 +158,11 @@ OIDCから返る `sub` は、あらかじめ組織ユーザーへ登録された
 準備もコンテナを起動しない。
 
 保存先は `REPROKIT_STATE_DIR`、未指定なら `$XDG_STATE_HOME/reprokit`、XDG未指定なら `~/.local/state/reprokit`。
-保存先とその `study/`、`labs/`、`practice/`、`training/`、`identity/` は実ディレクトリかつ権限0700に限定する。
+保存先とその `study/`、`labs/`、`training/`、`identity/` は実ディレクトリかつ権限0700に限定する。
 受講状態、研修の割り当て・提出、Labの検証情報を保存し、プロセスを再起動しても復元する。
 Ctrl+CでWebとRunnerを終了する。
 親Webシェルのパイプが切れた場合もRunnerを終了する。
-File BrowserのLabは演習後に画面で停止と削除を行う。Web事例のコンテナはアプリ終了時にも回収する。
+File Browserと対象製品Labは演習後に画面で停止と削除を行う。Runner再起動時は残されたリソースを回収する。
 
 既存Runnerへ接続する組み込み用途では、`REPROKIT_RUNNER_ORIGIN`と`REPROKIT_RUNNER_TOKEN`を起動元で設定し、`npm run web:start:external`を使う。
 接続先は `http://127.0.0.1:<Runnerのport>`、トークンはRunnerが発行した値を指定する。
